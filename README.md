@@ -1,0 +1,44 @@
+# FeuerON-Abgleich – Hydrantenprüfung
+
+Desktop-Programm zum Ausfüllen der Hydranten-Prüfkarten (PDF-Formulare des Netzbetreibers).
+
+## Ablauf
+
+1. Ordner mit den leeren Prüfkarten wählen (z. B. `H:\Protokolle 2026`).
+2. In der Liste die geprüften Hydranten anhaken (Spalte „Geprüft“ anklicken oder Leertaste). Suche filtert nach Straße, Nummer, ID …
+3. Mängel des ausgewählten Hydranten ankreuzen, optional mit Bemerkung. Text eintragen kreuzt den Mangel automatisch an. Mängel, die auf der Karte nicht vorkommen, sind gesperrt.
+4. Prüfdatum, „Bearbeitet durch“ (Standard: FFW Musterdorf) und Gesamtdauer (Standard: 0,7 h) prüfen.
+5. **Prüfkarten erstellen**.
+
+Ergebnis je Karte:
+
+| | Durchgeführt | Hydrant in Ordnung |
+|---|---|---|
+| ohne Mängel | Ja | Ja |
+| mit Mängeln | Ja | Nein |
+
+Das Prüfdatum wird in beide Datumsfelder eingetragen.
+
+Die ausgefüllten Karten werden im Zielordner gespeichert, die Originale bleiben unverändert. Der Zielordner ist wählbar; leer bzw. „Standard“ = Unterordner `Ausgefüllt` im Kartenordner. Zusätzlich wird dort `Prüfergebnisse.csv` fortgeschrieben. Diese Datei ist die Grundlage für die spätere Übertragung nach FeuerON.
+
+Einstellungen (Ordner, Zielordner, Bearbeiter, Dauer) werden in `%APPDATA%\FeuerOnAbgleich\einstellungen.json` gespeichert.
+
+## Starten
+
+```powershell
+pip install -r requirements.txt
+python main.py
+```
+
+## Als .exe bauen
+
+```powershell
+pip install pyinstaller
+pyinstaller --onefile --windowed --name FeuerOnAbgleich main.py
+```
+
+Die Datei liegt danach in `dist\FeuerOnAbgleich.exe`.
+
+## Offen
+
+- Übertragung nach FeuerON (Screenshots der Eingabemaske benötigt).
