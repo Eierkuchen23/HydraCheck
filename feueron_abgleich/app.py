@@ -21,6 +21,27 @@ EINSTELLUNGEN = Path(os.environ.get("APPDATA", Path.home())) / "FeuerOnAbgleich"
 STANDARD = {"ordner": "", "ziel": "", "bearbeiter": "FFW Musterdorf", "dauer": "0,7"}
 
 
+def neuer_zustand() -> dict:
+    # ok: None = automatisch aus Mängeln, True/False = von Hand gesetzt
+    return {"geprueft": False, "maengel": {}, "bemerkung": "", "durchgefuehrt": True, "ok": None}
+
+
+def in_ordnung(z: dict) -> bool:
+    return (not z["maengel"]) if z["ok"] is None else z["ok"]
+
+
+def ergebnis_text(z: dict) -> str:
+    if not z["geprueft"]:
+        return ""
+    if not z["durchgefuehrt"]:
+        text = "nicht durchgeführt"
+    else:
+        text = "in Ordnung" if in_ordnung(z) else "nicht in Ordnung"
+    if z["maengel"]:
+        text += f" ({len(z['maengel'])} M.)"
+    return text
+
+
 def lade_einstellungen() -> dict:
     try:
         return {**STANDARD, **json.loads(EINSTELLUNGEN.read_text(encoding="utf-8"))}
@@ -107,8 +128,8 @@ class App(tk.Tk):
         spalten = ("geprueft", "gemeinde", "strasse", "nr", "ergebnis", "status")
         self.liste = ttk.Treeview(links, columns=spalten, show="headings", selectmode="browse")
         for sp, text, breite in [
-            ("geprueft", "Geprüft", 60), ("gemeinde", "Gemeinde", 120), ("strasse", "Straße", 180),
-            ("nr", "Nr.", 50), ("ergebnis", "Ergebnis", 110), ("status", "Karte", 90),
+            ("geprueft", "Auswahl", 60), ("gemeinde", "Gemeinde", 120), ("strasse", "Straße", 170),
+            ("nr", "Nr.", 50), ("ergebnis", "Ergebnis", 150), ("status", "Karte", 70),
         ]:
             self.liste.heading(sp, text=text)
             self.liste.column(sp, width=breite, anchor="center" if sp in ("geprueft", "nr") else "w")
@@ -129,8 +150,26 @@ class App(tk.Tk):
         self.lbl_info.pack(anchor="w", pady=(0, 4))
 
         self.var_geprueft = tk.BooleanVar()
-        ttk.Checkbutton(rechts, text="Dieser Hydrant wurde geprüft", variable=self.var_geprueft,
+        ttk.Checkbutton(rechts, text="Für diesen Hydranten eine Karte erstellen", variable=self.var_geprueft,
                         command=self._formular_geaendert).pack(anchor="w", pady=(0, 4))
+
+        abschluss = ttk.LabelFrame(rechts, text="Abschluss der Prüfung", padding=6)
+        abschluss.pack(fill="x", pady=(0, 4))
+        self.var_durch = tk.StringVar(value="ja")
+        self.var_ok = tk.StringVar(value="auto")
+        ttk.Label(abschluss, text="Durchgeführt:").grid(row=0, column=0, sticky="w")
+        for sp, (text, wert) in enumerate([("Ja", "ja"), ("Nein", "nein")], start=1):
+            ttk.Radiobutton(abschluss, text=text, value=wert, variable=self.var_durch,
+                            command=self._formular_geaendert).grid(row=0, column=sp, sticky="w", padx=(8, 0))
+        ttk.Label(abschluss, text="Hydrant in Ordnung:").grid(row=1, column=0, sticky="w", pady=(2, 0))
+        self.rb_ok = []
+        for sp, (text, wert) in enumerate([("automatisch", "auto"), ("Ja", "ja"), ("Nein", "nein")], start=1):
+            rb = ttk.Radiobutton(abschluss, text=text, value=wert, variable=self.var_ok,
+                                 command=self._formular_geaendert)
+            rb.grid(row=1, column=sp, sticky="w", padx=(8, 0), pady=(2, 0))
+            self.rb_ok.append(rb)
+        self.lbl_ok = ttk.Label(abschluss, text="", foreground="#555")
+        self.lbl_ok.grid(row=1, column=4, sticky="w", padx=(12, 0), pady=(2, 0))
 
         raster = ttk.LabelFrame(rechts, text="Mängel (leer = ohne Mängel)", padding=6)
         raster.pack(fill="both", expand=True)
@@ -200,7 +239,7 @@ class App(tk.Tk):
                 fehler.append(f"{pdf.name}: {ex}")
         self.config(cursor="")
         self.hydranten.sort(key=lambda h: (h.gemeinde, h.strasse, h.nummer))
-        self.zustand = {h.datei.name: {"geprueft": False, "maengel": {}, "bemerkung": ""} for h in self.hydranten}
+        self.zustand = {h.datei.name: neuer_zustand() for h in self.hydranten}
         self.aktuell = None
         self._zeige_formular(None)
         self._fuelle_liste()
@@ -226,14 +265,8 @@ class App(tk.Tk):
 
     def _zeile(self, h: Hydrant, ziel: Path) -> tuple:
         z = self.zustand[h.datei.name]
-        if not z["geprueft"]:
-            ergebnis = ""
-        elif z["maengel"]:
-            ergebnis = f"{len(z['maengel'])} Mangel/Mängel"
-        else:
-            ergebnis = "ohne Mängel"
         karte = "erstellt" if (ziel / h.datei.name).exists() else ""
-        return ("☑" if z["geprueft"] else "☐", h.gemeinde, h.strasse, h.nummer, ergebnis, karte)
+        return ("☑" if z["geprueft"] else "☐", h.gemeinde, h.strasse, h.nummer, ergebnis_text(z), karte)
 
     def _aktualisiere_zeile(self, name: str) -> None:
         if self.liste.exists(name):
@@ -242,9 +275,12 @@ class App(tk.Tk):
         self._aktualisiere_status()
 
     def _aktualisiere_status(self) -> None:
-        n = sum(z["geprueft"] for z in self.zustand.values())
-        m = sum(bool(z["geprueft"] and z["maengel"]) for z in self.zustand.values())
-        self.lbl_status.config(text=f"{len(self.hydranten)} Hydranten geladen · {n} als geprüft markiert · davon {m} mit Mängeln")
+        gew = [z for z in self.zustand.values() if z["geprueft"]]
+        n = len(gew)
+        nd = sum(not z["durchgefuehrt"] for z in gew)
+        nio = sum(z["durchgefuehrt"] and not in_ordnung(z) for z in gew)
+        self.lbl_status.config(text=f"{len(self.hydranten)} Hydranten geladen · {n} ausgewählt · "
+                                    f"{n - nd - nio} in Ordnung · {nio} nicht in Ordnung · {nd} nicht durchgeführt")
         self.btn_erstellen.config(text=f"Prüfkarten erstellen ({n})")
 
     def _klick_liste(self, event) -> None:
@@ -264,9 +300,10 @@ class App(tk.Tk):
 
     def _setze_alle(self, wert: bool) -> None:
         for h in self._sichtbar():
-            self.zustand[h.datei.name]["geprueft"] = wert
-            if not wert:
-                self.zustand[h.datei.name]["maengel"] = {}
+            if wert:
+                self.zustand[h.datei.name]["geprueft"] = True
+            else:
+                self.zustand[h.datei.name] = neuer_zustand()
         self._fuelle_liste()
         self._zeige_formular(self.aktuell)
 
@@ -282,7 +319,7 @@ class App(tk.Tk):
         if h is None:
             self.lbl_titel.config(text="Kein Hydrant ausgewählt")
             self.lbl_info.config(text="")
-            z = {"geprueft": False, "maengel": {}, "bemerkung": ""}
+            z = neuer_zustand()
         else:
             self.lbl_titel.config(text=h.anzeige)
             self.lbl_info.config(text=f"{h.bemerkung}   ·   ID {h.id}   ·   letzte Prüfung {h.letzte_pruefung or '–'}")
@@ -295,7 +332,20 @@ class App(tk.Tk):
             self.var_mangel[i].set(i in z["maengel"])
             self.var_mangel_text[i].set(z["maengel"].get(i, ""))
         self.var_bemerkung.set(z["bemerkung"])
+        self.var_durch.set("ja" if z["durchgefuehrt"] else "nein")
+        self.var_ok.set("auto" if z["ok"] is None else ("ja" if z["ok"] else "nein"))
+        self._aktualisiere_ok(z)
         self._lade_formular = False
+
+    def _aktualisiere_ok(self, z: dict) -> None:
+        for rb in self.rb_ok:
+            rb.state(["!disabled"] if z["durchgefuehrt"] else ["disabled"])
+        if not z["durchgefuehrt"]:
+            self.lbl_ok.config(text="bleibt leer (nicht durchgeführt)")
+        elif z["ok"] is None:
+            self.lbl_ok.config(text=f"→ {'Ja' if in_ordnung(z) else 'Nein'} (aus Mängeln)")
+        else:
+            self.lbl_ok.config(text="")
 
     def _text_geaendert(self, idx: int) -> None:
         if self._lade_formular:
@@ -309,13 +359,21 @@ class App(tk.Tk):
             return
         maengel = {i: self.var_mangel_text[i].get().strip()
                    for i in range(len(MAENGEL)) if self.var_mangel[i].get()}
-        geprueft = self.var_geprueft.get() or bool(maengel)
+        durch = self.var_durch.get() == "ja"
+        ok = {"auto": None, "ja": True, "nein": False}[self.var_ok.get()]
+        # Jede inhaltliche Eingabe am Hydranten nimmt ihn automatisch in die Auswahl
+        alt = self.zustand[self.aktuell.datei.name]
+        geaendert = (maengel != alt["maengel"] or durch != alt["durchgefuehrt"] or ok != alt["ok"]
+                     or self.var_bemerkung.get().strip() != alt["bemerkung"])
+        geprueft = self.var_geprueft.get() or geaendert
         if geprueft and not self.var_geprueft.get():
             self._lade_formular = True
             self.var_geprueft.set(True)
             self._lade_formular = False
-        self.zustand[self.aktuell.datei.name] = {
-            "geprueft": geprueft, "maengel": maengel, "bemerkung": self.var_bemerkung.get().strip()}
+        z = {"geprueft": geprueft, "maengel": maengel, "bemerkung": self.var_bemerkung.get().strip(),
+             "durchgefuehrt": durch, "ok": ok}
+        self.zustand[self.aktuell.datei.name] = z
+        self._aktualisiere_ok(z)
         self._aktualisiere_zeile(self.aktuell.datei.name)
 
     # ---------- Erstellen ----------
@@ -326,7 +384,7 @@ class App(tk.Tk):
             return
         auswahl = [h for h in self.hydranten if self.zustand[h.datei.name]["geprueft"]]
         if not auswahl:
-            messagebox.showinfo("Nichts ausgewählt", "Bitte zuerst die geprüften Hydranten markieren.")
+            messagebox.showinfo("Nichts ausgewählt", "Bitte zuerst die Hydranten auswählen.")
             return
         if self._ziel().resolve() == Path(self.var_ordner.get()).resolve():
             messagebox.showerror("Zielordner", "Der Zielordner darf nicht der Ordner mit den leeren Karten sein.")
@@ -336,10 +394,13 @@ class App(tk.Tk):
         if vorhanden and not messagebox.askyesno(
                 "Überschreiben?", f"{len(vorhanden)} Karte(n) existieren bereits im Zielordner.\nÜberschreiben?"):
             return
-        ohne = sum(not self.zustand[h.datei.name]["maengel"] for h in auswahl)
+        zs = [self.zustand[h.datei.name] for h in auswahl]
+        nd = sum(not z["durchgefuehrt"] for z in zs)
+        nio = sum(z["durchgefuehrt"] and not in_ordnung(z) for z in zs)
         if not messagebox.askyesno(
                 "Erstellen", f"{len(auswahl)} Prüfkarte(n) erstellen?\n\n"
-                             f"ohne Mängel: {ohne}\nmit Mängeln: {len(auswahl) - ohne}\n\n"
+                             f"in Ordnung: {len(zs) - nd - nio}\nnicht in Ordnung: {nio}\n"
+                             f"nicht durchgeführt: {nd}\n\n"
                              f"Zielordner: {ziel}\n"
                              f"Datum: {datum}\nBearbeitet durch: {self.var_bearbeiter.get()}\n"
                              f"Gesamtdauer: {self.var_dauer.get()} h"):
@@ -350,13 +411,14 @@ class App(tk.Tk):
             z = self.zustand[h.datei.name]
             try:
                 fuelle_karte(h, ziel / h.datei.name, z["maengel"], datum,
-                             self.var_bearbeiter.get().strip(), self.var_dauer.get().strip(), z["bemerkung"])
+                             self.var_bearbeiter.get().strip(), self.var_dauer.get().strip(), z["bemerkung"],
+                             durchgefuehrt=z["durchgefuehrt"], in_ordnung=in_ordnung(z))
             except Exception as ex:  # noqa: BLE001
                 fehler.append(f"{h.datei.name}: {ex}")
                 continue
             zeilen.append([
                 datum, h.id, h.bemerkung, h.gemeinde, h.strasse, h.nummer,
-                "mit Mängeln" if z["maengel"] else "ohne Mängel",
+                ergebnis_text(z),
                 " | ".join(f"{MAENGEL[i]}" + (f": {t}" if t else "") for i, t in sorted(z["maengel"].items())),
                 z["bemerkung"], h.datei.name,
             ])

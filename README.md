@@ -10,12 +10,12 @@ Desktop-Programm zum Ausfüllen der Hydranten-Prüfkarten (PDF-Formulare des Net
 4. Prüfdatum, „Bearbeitet durch“ (Standard: FFW Musterdorf) und Gesamtdauer (Standard: 0,7 h) prüfen.
 5. **Prüfkarten erstellen**.
 
-Ergebnis je Karte:
+Abschluss der Prüfung je Hydrant:
 
-| | Durchgeführt | Hydrant in Ordnung |
-|---|---|---|
-| ohne Mängel | Ja | Ja |
-| mit Mängeln | Ja | Nein |
+- **Durchgeführt:** Ja (Standard) oder Nein. Bei „Nein“ bleibt „Hydrant in Ordnung“ auf der Karte leer.
+- **Hydrant in Ordnung:** „automatisch“ (Standard): ohne Mängel = Ja, mit Mängeln = Nein. Lässt sich von Hand auf Ja oder Nein setzen (z. B. kleiner Mangel, Hydrant trotzdem einsatzbereit).
+
+Jede Eingabe an einem Hydranten nimmt ihn automatisch in die Auswahl.
 
 Das Prüfdatum wird in beide Datumsfelder eingetragen.
 

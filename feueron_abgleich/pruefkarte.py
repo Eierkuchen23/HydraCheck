@@ -121,7 +121,8 @@ def lese_karte(pfad: Path) -> Hydrant:
         raise ValueError(f"unbekannte Mängelfelder: {', '.join(unbekannt)}")
     if not h.maengel_felder:
         raise ValueError("keine Mängelfelder gefunden")
-    if not all([h.feld_durchgefuehrt, h.feld_ok_ja, h.feld_ok_nein, h.feld_ergebnis_datum]):
+    if not all([h.feld_durchgefuehrt, h.feld_nicht_durchgefuehrt, h.feld_ok_ja, h.feld_ok_nein,
+                h.feld_ergebnis_datum]):
         raise ValueError(f"{pfad.name}: Abschlussfelder nicht gefunden")
     return h
 
@@ -134,8 +135,14 @@ def fuelle_karte(
     bearbeiter: str,
     dauer: str,
     bemerkung: str = "",
+    durchgefuehrt: bool = True,
+    in_ordnung: bool | None = None,
 ) -> None:
-    """maengel: Index 0..17 -> Bemerkung (leer erlaubt). Leeres dict = ohne Mängel."""
+    """maengel: Index 0..17 -> Bemerkung (leer erlaubt).
+    in_ordnung: None = aus Mängeln ableiten (keine Mängel -> Ja). Bei nicht durchgeführter
+    Prüfung bleibt „Hydrant in Ordnung“ leer."""
+    if in_ordnung is None:
+        in_ordnung = not maengel
     werte_text: dict[str, str] = {
         h.feld_ergebnis_datum: datum,
         "TASK_DONEDATE": datum,
@@ -143,7 +150,9 @@ def fuelle_karte(
         "TASK_DURATION": dauer,
         "TASK_MEMO": bemerkung,
     }
-    an: set[str] = {h.feld_durchgefuehrt, h.feld_ok_nein if maengel else h.feld_ok_ja}
+    an: set[str] = {h.feld_durchgefuehrt if durchgefuehrt else h.feld_nicht_durchgefuehrt}
+    if durchgefuehrt:
+        an.add(h.feld_ok_ja if in_ordnung else h.feld_ok_nein)
     for idx, text in maengel.items():
         if idx not in h.maengel_felder:
             raise ValueError(f"Mangel {MAENGEL[idx][:2]} ist auf dieser Karte nicht vorhanden")
