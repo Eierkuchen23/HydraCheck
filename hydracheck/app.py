@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import tkinter as tk
 from datetime import date
 from pathlib import Path
@@ -17,13 +18,17 @@ logging.getLogger("pypdf").setLevel(logging.ERROR)
 
 AUSGABE_ORDNER = "Ausgefüllt"
 ERGEBNIS_DATEI = "Prüfergebnisse.csv"
-EINSTELLUNGEN = Path(os.environ.get("APPDATA", Path.home())) / "FeuerOnAbgleich" / "einstellungen.json"
+BILDTYPEN = [("Bilder", "*.jpg *.jpeg *.png *.heic *.bmp *.gif *.tif *.tiff"), ("Alle Dateien", "*.*")]
+_APPDATA = Path(os.environ.get("APPDATA", Path.home()))
+EINSTELLUNGEN = _APPDATA / "HydraCheck" / "einstellungen.json"
+EINSTELLUNGEN_ALT = _APPDATA / "FeuerOnAbgleich" / "einstellungen.json"   # vor der Umbenennung
 STANDARD = {"ordner": "", "ziel": "", "bearbeiter": "FFW Musterdorf", "dauer": "0,7"}
 
 
 def neuer_zustand() -> dict:
     # ok: None = automatisch aus Mängeln, True/False = von Hand gesetzt
-    return {"geprueft": False, "maengel": {}, "bemerkung": "", "durchgefuehrt": True, "ok": None}
+    return {"geprueft": False, "maengel": {}, "bemerkung": "", "durchgefuehrt": True, "ok": None,
+            "bilder": []}
 
 
 def in_ordnung(z: dict) -> bool:
@@ -39,12 +44,15 @@ def ergebnis_text(z: dict) -> str:
         text = "in Ordnung" if in_ordnung(z) else "nicht in Ordnung"
     if z["maengel"]:
         text += f" ({len(z['maengel'])} M.)"
+    if z["bilder"]:
+        text += f" · {len(z['bilder'])} Bild" + ("er" if len(z["bilder"]) > 1 else "")
     return text
 
 
 def lade_einstellungen() -> dict:
     try:
-        return {**STANDARD, **json.loads(EINSTELLUNGEN.read_text(encoding="utf-8"))}
+        datei = EINSTELLUNGEN if EINSTELLUNGEN.exists() else EINSTELLUNGEN_ALT
+        return {**STANDARD, **json.loads(datei.read_text(encoding="utf-8"))}
     except (OSError, ValueError):
         return dict(STANDARD)
 
@@ -60,7 +68,7 @@ def speichere_einstellungen(werte: dict) -> None:
 class App(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
-        self.title("FeuerON-Abgleich – Hydrantenprüfung")
+        self.title("HydraCheck Celle – Hydrantenprüfung (CUN)")
         self.geometry("1250x760")
         self.minsize(1000, 650)
 
@@ -193,6 +201,17 @@ class App(tk.Tk):
         self.var_bemerkung = tk.StringVar()
         self.var_bemerkung.trace_add("write", lambda *_: self._formular_geaendert())
         ttk.Entry(rechts, textvariable=self.var_bemerkung).pack(fill="x")
+
+        bilder = ttk.LabelFrame(rechts, text="Bilder (werden nach dem Hydranten benannt)", padding=6)
+        bilder.pack(fill="x", pady=(6, 0))
+        self.lst_bilder = tk.Listbox(bilder, height=3)
+        self.lst_bilder.pack(side="left", fill="x", expand=True)
+        knoepfe = ttk.Frame(bilder)
+        knoepfe.pack(side="left", padx=(6, 0))
+        self.btn_bild_neu = ttk.Button(knoepfe, text="Hinzufügen…", command=self._bilder_hinzufuegen)
+        self.btn_bild_neu.pack(fill="x")
+        self.btn_bild_weg = ttk.Button(knoepfe, text="Entfernen", command=self._bild_entfernen)
+        self.btn_bild_weg.pack(fill="x", pady=(4, 0))
 
         unten = ttk.Frame(self, padding=8)
         unten.pack(fill="x")
@@ -335,7 +354,41 @@ class App(tk.Tk):
         self.var_durch.set("ja" if z["durchgefuehrt"] else "nein")
         self.var_ok.set("auto" if z["ok"] is None else ("ja" if z["ok"] else "nein"))
         self._aktualisiere_ok(z)
+        self._zeige_bilder(h, z)
         self._lade_formular = False
+
+    # ---------- Bilder ----------
+    def _zeige_bilder(self, h: Hydrant | None, z: dict) -> None:
+        self.lst_bilder.delete(0, "end")
+        for nr, pfad in enumerate(z["bilder"], start=1):
+            ziel = h.bildname(nr, Path(pfad).suffix) if h else ""
+            self.lst_bilder.insert("end", f"{Path(pfad).name}  →  {ziel}")
+        zustand = ["!disabled"] if h else ["disabled"]
+        self.btn_bild_neu.state(zustand)
+        self.btn_bild_weg.state(zustand)
+
+    def _bilder_hinzufuegen(self) -> None:
+        if self.aktuell is None:
+            return
+        dateien = filedialog.askopenfilenames(title="Bilder zum Hydranten auswählen", filetypes=BILDTYPEN)
+        if not dateien:
+            return
+        z = self.zustand[self.aktuell.datei.name]
+        for d in dateien:
+            if d not in z["bilder"]:
+                z["bilder"].append(d)
+        z["geprueft"] = True
+        self._zeige_formular(self.aktuell)
+        self._aktualisiere_zeile(self.aktuell.datei.name)
+
+    def _bild_entfernen(self) -> None:
+        if self.aktuell is None:
+            return
+        z = self.zustand[self.aktuell.datei.name]
+        for idx in sorted(self.lst_bilder.curselection(), reverse=True):
+            del z["bilder"][idx]
+        self._zeige_bilder(self.aktuell, z)
+        self._aktualisiere_zeile(self.aktuell.datei.name)
 
     def _aktualisiere_ok(self, z: dict) -> None:
         for rb in self.rb_ok:
@@ -371,7 +424,7 @@ class App(tk.Tk):
             self.var_geprueft.set(True)
             self._lade_formular = False
         z = {"geprueft": geprueft, "maengel": maengel, "bemerkung": self.var_bemerkung.get().strip(),
-             "durchgefuehrt": durch, "ok": ok}
+             "durchgefuehrt": durch, "ok": ok, "bilder": alt["bilder"]}
         self.zustand[self.aktuell.datei.name] = z
         self._aktualisiere_ok(z)
         self._aktualisiere_zeile(self.aktuell.datei.name)
@@ -390,6 +443,10 @@ class App(tk.Tk):
             messagebox.showerror("Zielordner", "Der Zielordner darf nicht der Ordner mit den leeren Karten sein.")
             return
         ziel = self._ziel()
+        fehlend = [b for h in auswahl for b in self.zustand[h.datei.name]["bilder"] if not Path(b).is_file()]
+        if fehlend:
+            messagebox.showerror("Bilder fehlen", "Diese Bilder wurden nicht gefunden:\n\n" + "\n".join(fehlend))
+            return
         vorhanden = [h for h in auswahl if (ziel / h.datei.name).exists()]
         if vorhanden and not messagebox.askyesno(
                 "Überschreiben?", f"{len(vorhanden)} Karte(n) existieren bereits im Zielordner.\nÜberschreiben?"):
@@ -400,7 +457,8 @@ class App(tk.Tk):
         if not messagebox.askyesno(
                 "Erstellen", f"{len(auswahl)} Prüfkarte(n) erstellen?\n\n"
                              f"in Ordnung: {len(zs) - nd - nio}\nnicht in Ordnung: {nio}\n"
-                             f"nicht durchgeführt: {nd}\n\n"
+                             f"nicht durchgeführt: {nd}\n"
+                             f"Bilder: {sum(len(z['bilder']) for z in zs)}\n\n"
                              f"Zielordner: {ziel}\n"
                              f"Datum: {datum}\nBearbeitet durch: {self.var_bearbeiter.get()}\n"
                              f"Gesamtdauer: {self.var_dauer.get()} h"):
@@ -413,6 +471,11 @@ class App(tk.Tk):
                 fuelle_karte(h, ziel / h.datei.name, z["maengel"], datum,
                              self.var_bearbeiter.get().strip(), self.var_dauer.get().strip(), z["bemerkung"],
                              durchgefuehrt=z["durchgefuehrt"], in_ordnung=in_ordnung(z))
+                bildnamen = []
+                for nr, quelle in enumerate(z["bilder"], start=1):
+                    name = h.bildname(nr, Path(quelle).suffix)
+                    shutil.copy2(quelle, ziel / name)
+                    bildnamen.append(name)
             except Exception as ex:  # noqa: BLE001
                 fehler.append(f"{h.datei.name}: {ex}")
                 continue
@@ -420,7 +483,7 @@ class App(tk.Tk):
                 datum, h.id, h.bemerkung, h.gemeinde, h.strasse, h.nummer,
                 ergebnis_text(z),
                 " | ".join(f"{MAENGEL[i]}" + (f": {t}" if t else "") for i, t in sorted(z["maengel"].items())),
-                z["bemerkung"], h.datei.name,
+                z["bemerkung"], h.datei.name, " | ".join(bildnamen),
             ])
         self._schreibe_ergebnisse(ziel / ERGEBNIS_DATEI, zeilen)
         self._speichere()
@@ -440,7 +503,7 @@ class App(tk.Tk):
             w = csv.writer(f, delimiter=";")
             if neu:
                 w.writerow(["Prüfdatum", "ID", "Hydrant", "Gemeinde", "Straße", "Nr", "Ergebnis",
-                            "Mängel", "Bemerkung", "Datei"])
+                            "Mängel", "Bemerkung", "Datei", "Bilder"])
             w.writerows(zeilen)
 
     def _speichere(self) -> None:

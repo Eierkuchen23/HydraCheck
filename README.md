@@ -1,11 +1,11 @@
-# FeuerON-Abgleich – Hydrantenprüfung
+# HydraCheck Celle – Hydrantenprüfung
 
-Desktop-Programm zum Ausfüllen der Hydranten-Prüfkarten (PDF-Formulare des Netzbetreibers).
+Desktop-Programm zum Ausfüllen der Hydranten-Prüfkarten des Netzbetreibers CUN (PDF-Formulare), für Feuerwehren im Landkreis Celle.
 
 ## Ablauf
 
 1. Ordner mit den leeren Prüfkarten wählen (z. B. `H:\Protokolle 2026`).
-2. In der Liste die geprüften Hydranten anhaken (Spalte „Geprüft“ anklicken oder Leertaste). Suche filtert nach Straße, Nummer, ID …
+2. In der Liste die geprüften Hydranten anhaken (Spalte „Auswahl“ anklicken oder Leertaste). Suche filtert nach Straße, Nummer, ID …
 3. Mängel des ausgewählten Hydranten ankreuzen, optional mit Bemerkung. Text eintragen kreuzt den Mangel automatisch an. Mängel, die auf der Karte nicht vorkommen, sind gesperrt.
 4. Prüfdatum, „Bearbeitet durch“ (Standard: FFW Musterdorf) und Gesamtdauer (Standard: 0,7 h) prüfen.
 5. **Prüfkarten erstellen**.
@@ -17,11 +17,13 @@ Abschluss der Prüfung je Hydrant:
 
 Jede Eingabe an einem Hydranten nimmt ihn automatisch in die Auswahl.
 
+**Bilder:** Über „Hinzufügen…“ lassen sich Fotos zu einem Hydranten wählen. Beim Erstellen werden sie in den Zielordner kopiert und wie die Karte ohne Ort benannt, fortlaufend nummeriert, z. B. `Hauptstraße_Hydrant_Nr_050_Hydrantenkontrolle_Feuerwehr-37041926_1.jpg`. Die Originalfotos bleiben unverändert.
+
 Das Prüfdatum wird in beide Datumsfelder eingetragen.
 
 Die ausgefüllten Karten werden im Zielordner gespeichert, die Originale bleiben unverändert. Der Zielordner ist wählbar; leer bzw. „Standard“ = Unterordner `Ausgefüllt` im Kartenordner. Zusätzlich wird dort `Prüfergebnisse.csv` fortgeschrieben. Diese Datei ist die Grundlage für die spätere Übertragung nach FeuerON.
 
-Einstellungen (Ordner, Zielordner, Bearbeiter, Dauer) werden in `%APPDATA%\FeuerOnAbgleich\einstellungen.json` gespeichert.
+Einstellungen (Ordner, Zielordner, Bearbeiter, Dauer) werden in `%APPDATA%\HydraCheck\einstellungen.json` gespeichert.
 
 ## Starten
 
@@ -34,10 +36,10 @@ python main.py
 
 ```powershell
 pip install pyinstaller
-pyinstaller --onefile --windowed --name FeuerOnAbgleich main.py
+pyinstaller --onefile --windowed --name HydraCheck main.py
 ```
 
-Die Datei liegt danach in `dist\FeuerOnAbgleich.exe`.
+Die Datei liegt danach in `dist\HydraCheck.exe`.
 
 ## Offen
 

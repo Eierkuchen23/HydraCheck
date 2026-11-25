@@ -59,6 +59,18 @@ class Hydrant:
     def anzeige(self) -> str:
         return f"{self.gemeinde} – {self.strasse} {self.nummer}"
 
+    @property
+    def name_ohne_ort(self) -> str:
+        """Dateiname der Karte ohne Endung und ohne vorangestellten Ort (Gemeinde)."""
+        stamm = self.datei.stem
+        praefix = self.gemeinde.replace(" ", "_") + "_"
+        if self.gemeinde and stamm.startswith(praefix):
+            return stamm[len(praefix):]
+        return stamm
+
+    def bildname(self, nr: int, endung: str) -> str:
+        return f"{self.name_ohne_ort}_{nr}{endung.lower()}"
+
 
 def _wert_nach(zeilen: list[str], label: str) -> str:
     for i, z in enumerate(zeilen):
