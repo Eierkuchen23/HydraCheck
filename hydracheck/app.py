@@ -6,12 +6,15 @@ import json
 import logging
 import os
 import re
+import queue
 import shutil
+import threading
 import tkinter as tk
 from datetime import date
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from . import feueron
 from .pruefkarte import MAENGEL, Hydrant, fuelle_karte, lese_karte
 
 logging.getLogger("pypdf").setLevel(logging.ERROR)
@@ -22,7 +25,8 @@ BILDTYPEN = [("Bilder", "*.jpg *.jpeg *.png *.heic *.bmp *.gif *.tif *.tiff"), (
 _APPDATA = Path(os.environ.get("APPDATA", Path.home()))
 EINSTELLUNGEN = _APPDATA / "HydraCheck" / "einstellungen.json"
 EINSTELLUNGEN_ALT = _APPDATA / "FeuerOnAbgleich" / "einstellungen.json"   # vor der Umbenennung
-STANDARD = {"ordner": "", "ziel": "", "bearbeiter": "FFW Musterdorf", "dauer": "0,7"}
+STANDARD = {"ordner": "", "ziel": "", "bearbeiter": "FFW Musterdorf", "dauer": "0,7",
+            "intervall": feueron.INTERVALLE[0], "pruefer": "", "zeit": "12:00"}
 
 
 def neuer_zustand() -> dict:
@@ -219,6 +223,7 @@ class App(tk.Tk):
         self.lbl_status.pack(side="left")
         self.btn_erstellen = ttk.Button(unten, text="Prüfkarten erstellen", command=self._erstellen)
         self.btn_erstellen.pack(side="right")
+        ttk.Button(unten, text="Nach FeuerON übertragen…", command=self._feueron).pack(side="right", padx=8)
 
     # ---------- Zielordner ----------
     def _ziel(self) -> Path:
@@ -510,11 +515,181 @@ class App(tk.Tk):
         speichere_einstellungen({"ordner": self.var_ordner.get(),
                                  "ziel": self.var_ziel.get().strip(),
                                  "bearbeiter": self.var_bearbeiter.get(),
-                                 "dauer": self.var_dauer.get()})
+                                 "dauer": self.var_dauer.get(),
+                                 "intervall": self.einst["intervall"],
+                                 "pruefer": self.einst["pruefer"],
+                                 "zeit": self.einst["zeit"]})
+
+    # ---------- FeuerON ----------
+    def _feueron(self) -> None:
+        datum = self.var_datum.get().strip()
+        ziel = self._ziel()
+        auswahl = [h for h in self.hydranten if self.zustand[h.datei.name]["geprueft"]]
+        if not auswahl:
+            messagebox.showinfo("Nichts ausgewählt", "Bitte zuerst die Hydranten auswählen.")
+            return
+        ohne_karte = [h for h in auswahl if not (ziel / h.datei.name).exists()]
+        if ohne_karte:
+            messagebox.showerror("Karten fehlen", "Bitte zuerst die Prüfkarten erstellen. Es fehlen:\n\n"
+                                 + "\n".join(h.anzeige for h in ohne_karte))
+            return
+        FeuerOnDialog(self, auswahl, datum, ziel)
 
     def destroy(self) -> None:
         self._speichere()
         super().destroy()
+
+
+class FeuerOnDialog(tk.Toplevel):
+    """Überträgt die ausgewählten Hydranten als Prüfung nach FeuerON."""
+
+    def __init__(self, app: App, auswahl: list[Hydrant], datum: str, ziel: Path) -> None:
+        super().__init__(app)
+        self.app, self.datum, self.ziel = app, datum, ziel
+        self.title("Nach FeuerON übertragen")
+        self.geometry("720x520")
+        self.transient(app)
+        self.q: queue.Queue = queue.Queue()
+        self.laeuft = False
+
+        zs = {h.datei.name: app.zustand[h.datei.name] for h in auswahl}
+        self.liste = [h for h in auswahl if zs[h.datei.name]["durchgefuehrt"]]
+        nicht = len(auswahl) - len(self.liste)
+        ohne = [h for h in self.liste if not feueron.kennung(h.bemerkung)]
+        self.liste = [h for h in self.liste if feueron.kennung(h.bemerkung)]
+
+        f = ttk.Frame(self, padding=8)
+        f.pack(fill="x")
+        ttk.Label(f, text="Intervall:").grid(row=0, column=0, sticky="w")
+        self.var_intervall = tk.StringVar(value=app.einst.get("intervall") or feueron.INTERVALLE[0])
+        ttk.Combobox(f, textvariable=self.var_intervall, values=feueron.INTERVALLE, state="readonly",
+                     width=30).grid(row=0, column=1, sticky="w", padx=4)
+        ttk.Label(f, text="Prüfer:").grid(row=1, column=0, sticky="w", pady=(4, 0))
+        self.var_pruefer = tk.StringVar(value=app.einst.get("pruefer", ""))
+        ttk.Entry(f, textvariable=self.var_pruefer, width=32).grid(row=1, column=1, sticky="w", padx=4, pady=(4, 0))
+        ttk.Label(f, text="(leer = Name des angemeldeten FeuerON-Kontos)", foreground="#555").grid(
+            row=1, column=2, sticky="w")
+        ttk.Label(f, text="Uhrzeit:").grid(row=2, column=0, sticky="w", pady=(4, 0))
+        self.var_zeit = tk.StringVar(value=app.einst.get("zeit", "12:00"))
+        ttk.Entry(f, textvariable=self.var_zeit, width=8).grid(row=2, column=1, sticky="w", padx=4, pady=(4, 0))
+        ttk.Label(f, text="(Pflichtfeld in FeuerON)", foreground="#555").grid(row=2, column=2, sticky="w")
+        self.var_test = tk.BooleanVar(value=True)
+        ttk.Checkbutton(f, text="Nur testen: Formulare ausfüllen, aber nicht speichern",
+                        variable=self.var_test).grid(row=3, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        info = f"Prüfdatum {datum} · {len(self.liste)} Hydrant(en) werden übertragen"
+        if nicht:
+            info += f" · {nicht} nicht durchgeführt (werden ausgelassen)"
+        if ohne:
+            info += f" · {len(ohne)} ohne Hydrantennummer in der Bemerkung (ausgelassen)"
+        ttk.Label(f, text=info).grid(row=4, column=0, columnspan=3, sticky="w", pady=(6, 0))
+
+        self.txt = tk.Text(self, height=18, state="disabled", wrap="word")
+        self.txt.pack(fill="both", expand=True, padx=8)
+        u = ttk.Frame(self, padding=8)
+        u.pack(fill="x")
+        self.btn = ttk.Button(u, text="Browser öffnen und übertragen", command=self._start)
+        self.btn.pack(side="right")
+        self.protocol("WM_DELETE_WINDOW", self._schliessen)
+        self._log("Nach dem Start öffnet sich ein Edge-Fenster. Dort selbst bei FeuerON anmelden – "
+                  "das Programm speichert keine Zugangsdaten.")
+
+    def _log(self, text: str) -> None:
+        self.txt.config(state="normal")
+        self.txt.insert("end", text + "\n")
+        self.txt.see("end")
+        self.txt.config(state="disabled")
+
+    def _schliessen(self) -> None:
+        if self.laeuft and not messagebox.askyesno("Abbrechen?", "Übertragung läuft noch. Fenster trotzdem schließen?",
+                                                   parent=self):
+            return
+        self.destroy()
+
+    def _eintraege(self) -> list[tuple[Hydrant, feueron.Eintrag]]:
+        res = []
+        for h in self.liste:
+            z = self.app.zustand[h.datei.name]
+            befund = "; ".join(MAENGEL[i] + (f": {t}" if t else "") for i, t in sorted(z["maengel"].items()))
+            bemerkung = z["bemerkung"]
+            if len(befund) > feueron.MAX_BEFUND:   # Befund ist kurz: volle Liste in die Bemerkung
+                bemerkung = befund + (f"\n{bemerkung}" if bemerkung else "")
+                befund = "Mängel " + ", ".join(f"{i + 1:02d}" for i in sorted(z["maengel"])) + " (siehe Bemerkung)"
+            res.append((h, feueron.Eintrag(
+                kennung=feueron.kennung(h.bemerkung), datum=self.datum, zeit=self.var_zeit.get().strip(),
+                intervall=self.var_intervall.get(),
+                pruefer=self.var_pruefer.get().strip(), befund=befund or "ohne Mängel",
+                bemerkung=bemerkung, bestanden=in_ordnung(z), dokument=self.ziel / h.datei.name)))
+        return res
+
+    def _start(self) -> None:
+        if not self.liste:
+            messagebox.showinfo("Nichts zu übertragen", "Keine passenden Hydranten ausgewählt.", parent=self)
+            return
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", self.var_zeit.get().strip()):
+            messagebox.showerror("Uhrzeit", "Bitte Uhrzeit im Format HH:MM eingeben.", parent=self)
+            return
+        if len(self.var_pruefer.get().strip()) > feueron.MAX_PRUEFER:
+            messagebox.showerror("Prüfer", f"Höchstens {feueron.MAX_PRUEFER} Zeichen.", parent=self)
+            return
+        test = self.var_test.get()
+        if not test and not messagebox.askyesno(
+                "Übertragen", f"{len(self.liste)} Prüfung(en) mit Datum {self.datum} in FeuerON speichern?\n\n"
+                              "Bei „nicht in Ordnung“ wird zusätzlich „Funktionstüchtig“ am Hydranten entfernt.",
+                parent=self):
+            return
+        self.app.einst["intervall"] = self.var_intervall.get()
+        self.app.einst["zeit"] = self.var_zeit.get().strip()
+        self.app.einst["pruefer"] = self.var_pruefer.get().strip()
+        self.btn.state(["disabled"])
+        self.laeuft = True
+        threading.Thread(target=self._arbeit, args=(self._eintraege(), test), daemon=True).start()
+        self.after(200, self._abholen)
+
+    def _arbeit(self, eintraege: list, test: bool) -> None:
+        log = lambda t: self.q.put(("log", t))  # noqa: E731
+        fo = feueron.FeuerOn(log)
+        ok = fehler = 0
+        zeilen = []
+        try:
+            fo.start()
+            fo.anmelden()
+            pruefer = next((e.pruefer for _, e in eintraege if e.pruefer), "") or fo.kontoname()
+            log(f"Prüfer: {pruefer or '(leer)'}")
+            for h, e in eintraege:
+                e.pruefer = pruefer
+                try:
+                    text = fo.trage_ein(e, speichern=not test)
+                    ok += 1
+                except Exception as ex:  # noqa: BLE001
+                    text = f"FEHLER: {ex}"
+                    fehler += 1
+                log(f"{e.kennung} ({h.strasse}): {text}")
+                zeilen.append(f"{self.datum};{e.kennung};{h.datei.name};{'Test' if test else 'gespeichert'};{text}")
+        except Exception as ex:  # noqa: BLE001
+            log(f"Abbruch: {ex}")
+        finally:
+            fo.beenden()
+            if zeilen and not test:
+                try:
+                    with open(self.ziel / "FeuerON-Übertragung.csv", "a", encoding="utf-8-sig") as f:
+                        f.write("\n".join(zeilen) + "\n")
+                except OSError:
+                    pass
+            self.q.put(("ende", f"Fertig: {ok} erfolgreich, {fehler} Fehler."))
+
+    def _abholen(self) -> None:
+        try:
+            while True:
+                art, text = self.q.get_nowait()
+                self._log(text)
+                if art == "ende":
+                    self.laeuft = False
+                    self.btn.state(["!disabled"])
+                    return
+        except queue.Empty:
+            pass
+        if self.winfo_exists():
+            self.after(200, self._abholen)
 
 
 def main() -> None:

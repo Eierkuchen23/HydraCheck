@@ -25,6 +25,17 @@ Die ausgefüllten Karten werden im Zielordner gespeichert, die Originale bleiben
 
 Einstellungen (Ordner, Zielordner, Bearbeiter, Dauer) werden in `%APPDATA%\HydraCheck\einstellungen.json` gespeichert.
 
+## Übertragung nach FeuerON
+
+Nach dem Erstellen der Karten: **Nach FeuerON übertragen…**
+
+- Es öffnet sich ein Edge-Fenster. Dort selbst anmelden, das Programm speichert keine Zugangsdaten.
+- Einstellbar: Intervall (Standard: Jährliche Überprüfung), Prüfer (leer = Name des FeuerON-Kontos, max. 25 Zeichen), Uhrzeit (Pflichtfeld, Standard 12:00).
+- „Nur testen“ (voreingestellt) füllt die Formulare aus und bricht ohne Speichern ab.
+- „Prüfung bestanden“ entspricht „Hydrant in Ordnung“. Bei „nicht in Ordnung“ wird am Hydranten „Funktionstüchtig“ entfernt.
+- Die Mängel stehen im Befund (max. 80 Zeichen), bei mehr Text vollständig in der Bemerkung. Die Karte wird als Prüfdokument hochgeladen.
+- Ausgelassen: nicht durchgeführte Prüfungen, Hydranten ohne Nummer (`UH-…`) und Prüfungen, deren Datum schon eingetragen ist.
+
 ## Starten
 
 ```powershell
@@ -36,11 +47,11 @@ python main.py
 
 ```powershell
 pip install pyinstaller
-pyinstaller --onefile --windowed --name HydraCheck main.py
+pyinstaller --onefile --windowed --collect-all playwright --name HydraCheck main.py
 ```
 
 Die Datei liegt danach in `dist\HydraCheck.exe`.
 
 ## Offen
 
-- Übertragung nach FeuerON (Screenshots der Eingabemaske benötigt).
+- Übertragung nach FeuerON: Speichern noch nicht getestet.
