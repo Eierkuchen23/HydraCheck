@@ -1,4 +1,4 @@
-"""Desktop-Oberfläche: Hydranten auswählen, Mängel erfassen, Prüfkarten ausfüllen."""
+"""Desktop-Oberfläche: Reiter „Hydranten (CUN-Karten)“ und „Löschbrunnen“."""
 from __future__ import annotations
 
 import csv
@@ -15,6 +15,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from . import feueron
+from .brunnen_gui import BrunnenTab
 from .pruefkarte import MAENGEL, Hydrant, fuelle_karte, lese_karte
 
 logging.getLogger("pypdf").setLevel(logging.ERROR)
@@ -25,8 +26,10 @@ BILDTYPEN = [("Bilder", "*.jpg *.jpeg *.png *.heic *.bmp *.gif *.tif *.tiff"), (
 _APPDATA = Path(os.environ.get("APPDATA", Path.home()))
 EINSTELLUNGEN = _APPDATA / "HydraCheck" / "einstellungen.json"
 EINSTELLUNGEN_ALT = _APPDATA / "FeuerOnAbgleich" / "einstellungen.json"   # vor der Umbenennung
+BRUNNEN_DATEI = EINSTELLUNGEN.parent / "loeschbrunnen.json"
 STANDARD = {"ordner": "", "ziel": "", "bearbeiter": "FFW Musterdorf", "dauer": "0,7",
-            "intervall": feueron.INTERVALLE[0], "pruefer": "", "zeit": "12:00"}
+            "intervall": feueron.INTERVALLE[0], "intervall_brunnen": feueron.INTERVALLE[0],
+            "pruefer": "", "zeit": "12:00"}
 
 
 def neuer_zustand() -> dict:
@@ -72,7 +75,7 @@ def speichere_einstellungen(werte: dict) -> None:
 class App(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
-        self.title("HydraCheck Celle – Hydrantenprüfung (CUN)")
+        self.title("HydraCheck Celle")
         self.geometry("1250x760")
         self.minsize(1000, 650)
 
@@ -96,7 +99,14 @@ class App(tk.Tk):
 
     # ---------- Aufbau ----------
     def _baue_oberflaeche(self) -> None:
-        oben = ttk.Frame(self, padding=8)
+        reiter = ttk.Notebook(self)
+        reiter.pack(fill="both", expand=True)
+        p = ttk.Frame(reiter)
+        reiter.add(p, text="Hydranten (CUN-Karten)")
+        self.brunnen_tab = BrunnenTab(reiter, self, BRUNNEN_DATEI)
+        reiter.add(self.brunnen_tab, text="Löschbrunnen")
+
+        oben = ttk.Frame(p, padding=8)
         oben.pack(fill="x")
         ttk.Label(oben, text="Ordner mit Prüfkarten:").grid(row=0, column=0, sticky="w")
         ttk.Entry(oben, textvariable=self.var_ordner, width=70).grid(row=0, column=1, sticky="we", padx=4)
@@ -114,7 +124,7 @@ class App(tk.Tk):
         self._ziel_geaendert()
         oben.columnconfigure(1, weight=1)
 
-        einst = ttk.Frame(self, padding=(8, 0, 8, 8))
+        einst = ttk.Frame(p, padding=(8, 0, 8, 8))
         einst.pack(fill="x")
         for i, (text, var, breite) in enumerate([
             ("Prüfdatum:", self.var_datum, 12),
@@ -124,7 +134,7 @@ class App(tk.Tk):
             ttk.Label(einst, text=text).grid(row=0, column=2 * i, sticky="w", padx=(0 if i == 0 else 16, 4))
             ttk.Entry(einst, textvariable=var, width=breite).grid(row=0, column=2 * i + 1)
 
-        haupt = ttk.PanedWindow(self, orient="horizontal")
+        haupt = ttk.PanedWindow(p, orient="horizontal")
         haupt.pack(fill="both", expand=True, padx=8)
 
         # Linke Seite: Liste
@@ -217,7 +227,7 @@ class App(tk.Tk):
         self.btn_bild_weg = ttk.Button(knoepfe, text="Entfernen", command=self._bild_entfernen)
         self.btn_bild_weg.pack(fill="x", pady=(4, 0))
 
-        unten = ttk.Frame(self, padding=8)
+        unten = ttk.Frame(p, padding=8)
         unten.pack(fill="x")
         self.lbl_status = ttk.Label(unten, text="")
         self.lbl_status.pack(side="left")
@@ -517,6 +527,7 @@ class App(tk.Tk):
                                  "bearbeiter": self.var_bearbeiter.get(),
                                  "dauer": self.var_dauer.get(),
                                  "intervall": self.einst["intervall"],
+                                 "intervall_brunnen": self.einst["intervall_brunnen"],
                                  "pruefer": self.einst["pruefer"],
                                  "zeit": self.einst["zeit"]})
 

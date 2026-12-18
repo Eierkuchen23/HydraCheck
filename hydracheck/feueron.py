@@ -14,6 +14,16 @@ BASIS = "https://feueron.de/feueron"
 LOGIN = f"{BASIS}/login.do"
 INTERVALLE = ["Jährliche Überprüfung", "Allgemeine Überprüfung"]   # erster = Standard
 MAX_PRUEFER, MAX_BEFUND = 25, 80   # Feldlängen in FeuerON
+MAX_KENNUNG, MAX_MANGEL, MAX_MANGELNR = 35, 80, 10
+ART_BRUNNEN = "Löschwasserbrunnen"
+TYPEN_BRUNNEN = [
+    "Groß (über 1600 Liter) für Saugbetrieb", "Mittel (800 bis 1600 Liter) für Saugbetrieb",
+    "Klein (400 bis 800 Liter) für Saugbetrieb", "Groß (über 1600 Liter) mit Tiefenpumpe",
+    "Mittel (800 bis 1600 Liter) mit Tiefenpumpe", "Klein (400 bis 800 Liter) mit Tiefenpumpe",
+]
+LEITUNGSARTEN = ["", "Druckwasserleitung", "Einspeiseleitung", "Saugwasserleitung"]
+DURCHMESSER = ["", "25", "50", "80", "100", "150", "200", "250", "300", "400", "500", "800", "1000"]
+ERLEDIGT = "Erledigt"
 _KENNUNG = re.compile(r"\b(?:UH|ÜH|UeH|OH)-\d{3}-\d{3}\b")
 
 
@@ -27,6 +37,16 @@ def _norm(k: str) -> str:
     return k.upper().replace("Ü", "UE")
 
 
+def _ohne_i(text: str) -> str:
+    """FeuerON hängt an Auswahlwerte ' (I)' an."""
+    return re.sub(r"\s*\(I\)\s*$", "", text or "").strip()
+
+
+def _datum_key(d: str) -> tuple:
+    m = re.fullmatch(r"(\d{2})\.(\d{2})\.(\d{4})", d.strip()[:10])
+    return (int(m.group(3)), int(m.group(2)), int(m.group(1))) if m else (0, 0, 0)
+
+
 @dataclass
 class Eintrag:
     kennung: str
@@ -38,6 +58,35 @@ class Eintrag:
     bemerkung: str
     bestanden: bool
     dokument: Path | None
+    fid: str | None = None     # FeuerON-ID; sonst über die Kennung gesucht
+    dok_titel: str = "CUN Prüfkarte"
+
+
+@dataclass
+class Stammdaten:
+    """Stammdaten einer Wasserentnahmestelle (Löschbrunnen)."""
+    kennung: str
+    typ: str = TYPEN_BRUNNEN[0]
+    strasse: str = ""
+    hausnr: str = ""
+    plz: str = ""
+    ort: str = ""
+    ortsteil: str = ""
+    lat: str = ""              # Dezimalgrad mit Punkt
+    lon: str = ""
+    lage: str = ""             # „Genaue Lage“
+    funktion: bool = True
+    wasserlieferung: str = ""  # Zahl in l/min
+    leitungsart: str = ""
+    durchmesser: str = ""
+
+
+@dataclass
+class Mangel:
+    nr: str
+    status: str
+    datum: str
+    text: str
 
 
 class FeuerOnFehler(Exception):
@@ -127,15 +176,72 @@ class FeuerOn:
         self.log(f"{len(ids)} Wasserentnahmestellen in FeuerON gefunden.")
         return ids
 
-    def _oeffne(self, kenn: str) -> None:
-        fid = self.hydranten().get(_norm(kenn))
+    def _oeffne(self, kenn: str, fid: str | None = None) -> None:
+        fid = fid or self.hydranten().get(_norm(kenn))
         if not fid:
             raise FeuerOnFehler(f"{kenn} ist in FeuerON nicht vorhanden.")
         self.page.goto(f"{BASIS}/ws-equipmselect.do?id={fid}")
         self._warte()
 
-    def _reiter(self, text: str) -> None:
-        self.page.get_by_text(text, exact=True).first.click()
+    def _seite(self, reiter: str, unter: str, kopf: str, kenn: str) -> None:
+        """Wechselt zu Reiter/Unterreiter und prüft die Überschrift „<kopf> für: <kenn>“.
+        FeuerON öffnet einen Eintrag im zuletzt benutzten Unterreiter, daher immer gezielt wechseln."""
+        for text in (reiter, unter):
+            link = self.page.locator("form a", has_text=re.compile(rf"^\s*{re.escape(text)}\s*$"))
+            if link.count():
+                link.first.click()
+                self._warte()
+        self.page.get_by_text(re.compile(rf"{kopf} für:\s*{re.escape(kenn)}(\s|$)")).first.wait_for()
+
+    def _zeilen(self) -> list[list[str]]:
+        """Zeilen der Liste im aktuellen Unterreiter (ohne Baum links)."""
+        return self.page.evaluate("""() => [...document.querySelectorAll('[role=grid]')]
+            .filter(g => !g.closest('.iss-tree'))
+            .flatMap(g => [...g.querySelectorAll('[role=row]')]
+                .map(r => [...r.querySelectorAll('[role=gridcell]')].map(c => c.innerText.trim())))
+            .filter(r => r.length && r.some(Boolean))""")
+
+    def _setze_text(self, name: str, wert: str) -> None:
+        """Setzt ein Textfeld per Skript (auch Felder mit maxlength=0 wie „Einheit“)."""
+        self.page.evaluate("""([n, v]) => { const e = document.querySelector(`[name="${n}"]:not([type=hidden])`);
+            e.value = v; e.dispatchEvent(new Event('input', {bubbles: true}));
+            e.dispatchEvent(new Event('change', {bubbles: true})); }""", [name, wert])
+
+    def _combo_wert(self, name: str) -> str:
+        return self.page.evaluate(
+            "n => document.querySelector(`[name=\"jqx-combobox-input-${n}\"]`)?.value || ''", name)
+
+    def _waehle(self, name: str, text: str) -> None:
+        """Wählt in einer jqx-Auswahlliste per Klick (FeuerON lädt dabei teils das Formular neu)."""
+        if _ohne_i(self._combo_wert(name)) == _ohne_i(text):
+            return
+        eingabe = self.page.locator(f'[name="jqx-combobox-input-{name}"]')
+        # nächstes umgebendes Element, das den Pfeil der Liste enthält
+        box = eingabe.locator("xpath=ancestor::*[.//*[contains(@class,'jqx-combobox-arrow-normal')]][1]")
+        box.locator(".jqx-combobox-arrow-normal").first.click()
+        muster = re.compile(rf"^\s*{re.escape(_ohne_i(text))}(\s*\(I\))?\s*$")
+        self.page.locator(".jqx-listitem-element:visible").filter(has_text=muster).first.click()
+        self._warte()
+        self.page.wait_for_timeout(500)
+        self.page.locator(f'[name="jqx-combobox-input-{name}"]').wait_for()
+        if _ohne_i(self._combo_wert(name)) != _ohne_i(text):
+            raise FeuerOnFehler(f"Auswahl '{text}' ließ sich nicht setzen.")
+
+    def _speichern_und_zaehlen(self, anzahl: int, was: str) -> None:
+        self.page.locator("#saveButton").click()
+        self._warte()
+        for _ in range(20):   # Neuladen nach dem Speichern abwarten
+            try:
+                if self._anzahl() == anzahl + 1:
+                    return
+            except Exception:  # noqa: BLE001 – Seite lädt gerade
+                pass
+            self.page.wait_for_timeout(500)
+        raise FeuerOnFehler(f"{was} nach dem Speichern nicht in der Liste – bitte in FeuerON prüfen.")
+
+    def _abbrechen(self) -> None:
+        self.page.wait_for_timeout(1500)
+        self.page.locator("#cancelButton").click()
         self._warte()
 
     # ---------- Prüfung eintragen ----------
@@ -176,10 +282,8 @@ class FeuerOn:
 
     def trage_ein(self, e: Eintrag, speichern: bool) -> str:
         """Legt die Prüfung an. Mit speichern=False wird nur ausgefüllt und abgebrochen."""
-        self._oeffne(e.kennung)
-        self._reiter("Wartung")   # öffnet direkt „Prüfungen“
-        # Sicherstellen, dass wirklich die Prüfungen dieses Hydranten offen sind
-        self.page.get_by_text(re.compile(rf"Prüfungen für:\s*{re.escape(e.kennung)}\b", re.I)).first.wait_for()
+        self._oeffne(e.kennung, e.fid)
+        self._seite("Wartung", "Prüfungen", "Prüfungen", e.kennung)
         anzahl = self._anzahl()
         if self.pruefung_vorhanden(e.datum):
             return "übersprungen – Prüfung mit diesem Datum ist schon eingetragen"
@@ -197,32 +301,19 @@ class FeuerOn:
         p.locator('textarea[name=bemerkung]').fill(e.bemerkung)
         self._setze_checkbox("funktion", e.bestanden)
         if e.dokument:
-            p.locator('input[name=dokumentBezeichnung]').fill(f"CUN Prüfkarte {e.kennung} {e.datum}")
+            p.locator('input[name=dokumentBezeichnung]').fill(f"{e.dok_titel} {e.kennung} {e.datum}")
             p.locator('input[name=theFile]').set_input_files(str(e.dokument))
         if not speichern:
-            p.wait_for_timeout(1500)
-            p.locator("#cancelButton").click()
-            self._warte()
+            self._abbrechen()
             return "Test: Formular ausgefüllt, nicht gespeichert"
-        p.locator("#saveButton").click()
-        self._warte()
-        for _ in range(20):   # Neuladen nach dem Speichern abwarten
-            try:
-                if self._anzahl() == anzahl + 1:
-                    break
-            except Exception:  # noqa: BLE001 – Seite lädt gerade
-                pass
-            p.wait_for_timeout(500)
-        else:
-            raise FeuerOnFehler("Prüfung nach dem Speichern nicht in der Liste – bitte in FeuerON prüfen.")
+        self._speichern_und_zaehlen(anzahl, "Prüfung")
         text = "Prüfung eingetragen"
         if not e.bestanden:
-            text += "; " + self._setze_funktionstuechtig(e.kennung, False)
+            text += "; " + self._setze_funktionstuechtig(e.kennung, False, e.fid)
         return text
 
-    def _setze_funktionstuechtig(self, kenn: str, wert: bool) -> str:
-        self._reiter("Wasserentnahmestelle")
-        self._reiter("Stamm")
+    def _setze_funktionstuechtig(self, kenn: str, wert: bool, fid: str | None = None) -> str:
+        self._seite("Wasserentnahmestelle", "Stamm", "Stammdaten", kenn)
         ist = self.page.locator('input[type=hidden]#funktion').first.input_value() == "true"
         if ist == wert:
             return "Funktionstüchtig war bereits " + ("an" if wert else "aus")
@@ -232,8 +323,204 @@ class FeuerOn:
         self.page.locator("#saveButton").click()
         self._warte()
         self.page.wait_for_timeout(1500)
-        self._oeffne(kenn)   # neu laden und kontrollieren
-        self._reiter("Wasserentnahmestelle")
+        self._oeffne(kenn, fid)   # neu laden und kontrollieren
+        self._seite("Wasserentnahmestelle", "Stamm", "Stammdaten", kenn)
         if (self.page.locator('input[type=hidden]#funktion').first.input_value() == "true") != wert:
             raise FeuerOnFehler("Prüfung ist eingetragen, aber „Funktionstüchtig“ wurde nicht geändert – bitte prüfen.")
         return "Funktionstüchtig " + ("gesetzt" if wert else "entfernt")
+
+    # ---------- Löschbrunnen ----------
+    def _ws_baum(self) -> None:
+        self.page.goto(f"{BASIS}/modul-switch.do?modul=ws")
+        self._warte()
+        self.page.locator("#subitem-ws-hydranten").click()
+        self.page.locator(".iss-tree [role=row][data-key]").first.wait_for()
+        self._warte()
+
+    def _brunnen_ids(self) -> dict[str, str]:
+        """Kennung -> FeuerON-ID der Einträge unter „Löschwasserbrunnen“ im Baum."""
+        self._ws_baum()
+        knoten = self.page.evaluate("""() => { let gruppe = ''; const res = [];
+            for (const r of document.querySelectorAll('.iss-tree [role=row][data-key]')) {
+                const text = r.innerText.trim();
+                if (r.querySelector('[class*="expand-button"], [class*="collapse-button"]')) {
+                    if (r.dataset.key !== 'rootNode') gruppe = text;
+                } else if (/brunnen/i.test(gruppe) && text !== 'Übergeordnete Organisationen') res.push(r.dataset.key);
+            } return res; }""")
+        ids: dict[str, str] = {}
+        for key in knoten:
+            self.page.locator(f'.iss-tree [role=row][data-key="{key}"] [role=gridcell]').first.click()
+            self._warte()
+            self.page.wait_for_timeout(500)
+            ids.update(self._links())
+        return ids
+
+    def _lese_stamm(self) -> tuple[str, Stammdaten]:
+        """Liest die Stammdaten im Bearbeitungsmodus und bricht danach ab. Liefert (Art, Stammdaten)."""
+        self.page.locator("#changeButton").click()
+        self._warte()
+        self.page.locator('input[name=geraetenr]').wait_for(state="visible")
+        w = self.page.evaluate("""() => {
+            const v = n => document.querySelector(`[name="${n}"]:not([type=hidden])`)?.value ?? '';
+            const c = n => document.querySelector(`[name="jqx-combobox-input-${n}"]`)?.value ?? '';
+            return {art: c('art'), typ: c('typ'), kennung: v('geraetenr'), leitungsart: c('leitungsArt'),
+                durchmesser: c('leitungsDurchmesser'), wasserlieferung: v('wasserlieferung'),
+                strasse: v('strasse'), hausnr: v('hausnr'), plz: v('plz'), ort: v('ort'), ortsteil: v('ortsteil'),
+                lat: v('latitude'), lon: v('longitude'), lage: v('bemerkung'),
+                funktion: document.querySelector('input[type=hidden]#funktion')?.value === 'true'}; }""")
+        self.page.locator("#cancelButton").click()
+        self._warte()
+        koord = lambda x: "" if (x or "").strip() in ("", "0", "0.0") else x.strip()  # noqa: E731
+        m = re.search(r"\d+", w["wasserlieferung"] or "")
+        return _ohne_i(w["art"]), Stammdaten(
+            kennung=w["kennung"].strip(), typ=_ohne_i(w["typ"]), strasse=w["strasse"].strip(),
+            hausnr=w["hausnr"].strip(), plz=w["plz"].strip(), ort=w["ort"].strip(), ortsteil=w["ortsteil"].strip(),
+            lat=koord(w["lat"]), lon=koord(w["lon"]), lage=w["lage"].strip(), funktion=w["funktion"],
+            wasserlieferung=m.group(0) if m else "", leitungsart=_ohne_i(w["leitungsart"]),
+            durchmesser=_ohne_i(w["durchmesser"]))
+
+    def brunnen_laden(self) -> list[tuple[str, Stammdaten, str, list[Mangel]]]:
+        """Alle Löschbrunnen: (FeuerON-ID, Stammdaten, letzte Prüfung, alle Mängel)."""
+        res = []
+        ids = self._brunnen_ids()
+        self.log(f"{len(ids)} Löschbrunnen gefunden.")
+        for kenn, fid in ids.items():
+            self._oeffne(kenn, fid)
+            self._seite("Wasserentnahmestelle", "Stamm", "Stammdaten", kenn)
+            art, stamm = self._lese_stamm()
+            if ART_BRUNNEN.lower() not in art.lower():
+                self.log(f"{kenn}: Art „{art}“ – übersprungen")
+                continue
+            self._seite("Wartung", "Prüfungen", "Prüfungen", kenn)
+            daten = [z[0] for z in self._zeilen() if z and _datum_key(z[0]) != (0, 0, 0)]
+            letzte = max(daten, key=_datum_key)[:10] if daten else ""
+            self._seite("Wartung", "Mängel", "Mängel", kenn)
+            maengel = [Mangel(nr=z[0], status=z[1], datum=z[2][:10], text=z[3])
+                       for z in self._zeilen() if len(z) >= 4]
+            offen = sum(m.status != ERLEDIGT for m in maengel)
+            self.log(f"{kenn}: letzte Prüfung {letzte or '–'}, {offen} offene Mängel")
+            res.append((fid, stamm, letzte, maengel))
+        return res
+
+    def speichere_stamm(self, s: Stammdaten, fid: str | None, kennung_alt: str, speichern: bool) -> str:
+        """Legt einen Löschbrunnen an (fid=None) oder ändert ihn. Liefert die FeuerON-ID (bei Test: '')."""
+        p = self.page
+        if fid:
+            self._oeffne(kennung_alt, fid)
+            self._seite("Wasserentnahmestelle", "Stamm", "Stammdaten", kennung_alt)
+            p.locator("#changeButton").click()
+        else:
+            self._ws_baum()
+            # Die ID newButton gibt es doppelt, daher über die Beschriftung
+            p.locator('input[value="Neue Wasserentnahmestelle"]').first.click()
+        self._warte()
+        p.locator('input[name=geraetenr]').wait_for(state="visible")
+        # Auswahllisten zuerst: sie können das Formular neu laden
+        self._waehle("art", ART_BRUNNEN)
+        self._waehle("typ", s.typ)
+        if s.leitungsart:
+            self._waehle("leitungsArt", s.leitungsart)
+        if s.durchmesser:
+            self._waehle("leitungsDurchmesser", s.durchmesser)
+        for name, wert in [("geraetenr", s.kennung[:MAX_KENNUNG]),
+                           ("wasserlieferung", f"{s.wasserlieferung} l/min" if s.wasserlieferung else ""),
+                           ("strasse", s.strasse), ("hausnr", s.hausnr), ("plz", s.plz), ("ort", s.ort),
+                           ("ortsteil", s.ortsteil), ("latitude", s.lat), ("longitude", s.lon), ("bemerkung", s.lage)]:
+            self._setze_text(name, wert)
+        self._setze_checkbox("funktion", s.funktion)
+        if p.locator('input[name=geraetenr]').input_value() != s.kennung[:MAX_KENNUNG]:
+            raise FeuerOnFehler("Identifikation ließ sich nicht setzen.")
+        if not speichern:
+            self._abbrechen()
+            return ""
+        p.locator("#saveButton").click()
+        self._warte()
+        p.get_by_text(re.compile(rf"Stammdaten für:\s*{re.escape(s.kennung)}(\s|$)")).first.wait_for()
+        self._ids = None
+        if fid:
+            return fid
+        neu = self._brunnen_ids().get(s.kennung)
+        if not neu:
+            raise FeuerOnFehler("Brunnen gespeichert, aber in der Liste nicht gefunden – bitte in FeuerON prüfen.")
+        return neu
+
+    def trage_pruefwerte(self, kenn: str, fid: str | None, datum: str,
+                         werte: list[tuple[str, str, str, str]], speichern: bool) -> str:
+        """Prüfwerte (Bezeichnung, Kürzel, Wert, Einheit) zur Prüfung vom angegebenen Datum."""
+        self._oeffne(kenn, fid)
+        self._seite("Wartung", "Prüfwerte", "Prüfwerte", kenn)
+        for bez, kurz, wert, einheit in werte:
+            anzahl = self._anzahl()
+            self.page.locator('input[name="new"][value="Neuer Eintrag"]').click()
+            self.page.locator('input[name=bezeich]').wait_for(state="visible")
+            if datum not in self._combo_wert("pruefung"):
+                # Vorgewählt ist die Prüfung mit dem spätesten Datum, nicht die zuletzt angelegte
+                optionen = self.page.evaluate(
+                    "() => [...document.querySelectorAll('select[name=pruefung] option')].map(o => o.text.trim())")
+                passend = [o for o in optionen if datum in o]
+                if len(passend) != 1:
+                    self._abbrechen()
+                    raise FeuerOnFehler(f"Prüfung vom {datum} ist für Prüfwerte nicht eindeutig auswählbar "
+                                        f"({len(passend)} Treffer).")
+                self._waehle("pruefung", passend[0])
+                self.page.locator('input[name=bezeich]').wait_for(state="visible")
+            for name, v in [("bezeich", bez), ("kurzel", kurz), ("einheit", einheit), ("wert", wert)]:
+                self._setze_text(name, v)
+            if not speichern:
+                self._abbrechen()
+                continue
+            self._speichern_und_zaehlen(anzahl, "Prüfwert")
+        return f"{len(werte)} Prüfwert(e) " + ("eingetragen" if speichern else "ausgefüllt (Test)")
+
+    def lege_mangel_an(self, kenn: str, fid: str | None, nr: str, text: str, datum: str, zeit: str,
+                       speichern: bool) -> str:
+        self._oeffne(kenn, fid)
+        self._seite("Wartung", "Mängel", "Mängel", kenn)
+        if any(z and z[0] == nr for z in self._zeilen()):
+            raise FeuerOnFehler(f"Mangel-Nummer {nr} gibt es schon.")
+        anzahl = self._anzahl()
+        p = self.page
+        p.locator('input[name="new"][value="Neuer Eintrag"]').click()
+        p.locator('input[name=mangelNr]').wait_for(state="visible")
+        p.locator('input[name=mangelNr]').fill(nr[:MAX_MANGELNR])
+        p.locator('input[name="datum.date"]').fill(datum)
+        p.locator('input[name="datum.date"]').press("Tab")
+        p.locator('input[name="datum.time"]').fill(zeit)
+        p.locator('input[name="datum.time"]').press("Tab")
+        p.locator('input[name=mangel]').fill(text[:MAX_MANGEL])
+        if _ohne_i(self._combo_wert("mangelStatus")) != "Neu gemeldet":
+            self._waehle("mangelStatus", "Neu gemeldet")
+        if not speichern:
+            self._abbrechen()
+            return f"Mangel {nr} ausgefüllt (Test)"
+        self._speichern_und_zaehlen(anzahl, "Mangel")
+        return f"Mangel {nr} angelegt"
+
+    def bearbeite_mangel(self, kenn: str, fid: str | None, nr: str, erledigt: bool, vermerk: str,
+                         speichern: bool) -> str:
+        """Setzt einen bestehenden Mangel auf „Erledigt“ und/oder hängt einen Vermerk an die Bemerkung."""
+        self._oeffne(kenn, fid)
+        self._seite("Wartung", "Mängel", "Mängel", kenn)
+        p = self.page
+        zelle = p.locator("[role=grid] [role=gridcell]", has_text=re.compile(rf"^\s*{re.escape(nr)}\s*$"))
+        if not zelle.count():
+            raise FeuerOnFehler(f"Mangel {nr} nicht gefunden.")
+        zelle.first.click()
+        self._warte()
+        p.locator("#changeButton").click()
+        self._warte()
+        p.locator('input[name=mangelNr]').wait_for(state="visible")
+        if p.locator('input[name=mangelNr]').input_value().strip() != nr:
+            self._abbrechen()
+            raise FeuerOnFehler(f"Falscher Mangel geöffnet (erwartet {nr}).")
+        if erledigt:
+            self._waehle("mangelStatus", ERLEDIGT)
+        alt = p.locator('textarea[name=bemerkung]').input_value().rstrip()
+        p.locator('textarea[name=bemerkung]').fill(f"{alt}\n{vermerk}" if alt else vermerk)
+        if not speichern:
+            self._abbrechen()
+            return f"Mangel {nr} ausgefüllt (Test)"
+        p.locator("#saveButton").click()
+        self._warte()
+        p.wait_for_timeout(1000)
+        return f"Mangel {nr} " + ("erledigt" if erledigt else "bestätigt")

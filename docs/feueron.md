@@ -98,3 +98,13 @@ Bei „Neuer Eintrag“ ist die jüngste Prüfung vorgewählt (Text „Intervall
 Testbrunnen `LB-MSD-Test-01` angelegt (Löschwasserbrunnen, Groß/Saug, ohne Adresse, nicht funktionstüchtig, Bemerkung „Testeintrag … kann gelöscht werden“).
 Daran eine Prüfung (18.12.2026 12:00, Allgemeine Überprüfung) und ein Prüfwert (PE5, −0,4 bar) gespeichert – alles erfolgreich.
 Beobachtung: Bei der Prüfung blieb „Prüfer“ leer, wenn nichts eingetragen wird (keine Vorbelegung).
+
+### Live-Test des Löschbrunnen-Reiters (18.12.2026, am Testbrunnen)
+
+Erfolgreich: Laden (3 Brunnen), Testmodus, Stammdaten ändern, Prüfung, 2 Prüfwerte, 2 Mängel anlegen, Mangel auf „Erledigt“, Mangel bestätigen.
+Erkenntnisse:
+- Bei Prüfwerten ist die Prüfung mit dem **spätesten Datum** vorgewählt, nicht die zuletzt angelegte. Das Programm wählt die passende per Klick.
+- Die Pfeil-Schaltfläche einer jqx-Auswahlliste liegt nicht im direkten Elternelement des Eingabefelds; gesucht wird das nächste umgebende Element, das den Pfeil enthält.
+- Eine **bestandene Prüfung setzt „Funktionstüchtig“ automatisch auf Ja** und trägt „Letzte/Nächste Prüfung“ im Intervall ein (Historie: „Funktionstüchtig: Nein → Ja“).
+- Wasserlieferung steht in der Historie unter „Weitere Daten Wasserentnahmestellen“.
+- Die Historie (Reiter „Historie“) zeigt alle Änderungen mit Benutzer und Zeit.
