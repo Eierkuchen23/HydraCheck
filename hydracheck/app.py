@@ -76,8 +76,8 @@ class App(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title("HydraCheck Celle")
-        self.geometry("1250x760")
-        self.minsize(1000, 650)
+        self.geometry("1280x930")
+        self.minsize(1000, 700)
 
         self.einst = lade_einstellungen()
         self.hydranten: list[Hydrant] = []
