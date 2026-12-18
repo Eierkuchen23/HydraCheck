@@ -51,3 +51,40 @@ Formular `ws-page-hydranten-Mangel.do`.
 
 Von 39 Karten sind 8 Hydranten in FeuerON (OF Musterdorf) nicht vorhanden:
 (Liste entfernt.)
+
+## Löschwasserbrunnen (untersucht am 18.12.2026, nur gelesen)
+
+Brunnen nutzen **dieselben Masken** wie Hydranten (`ws-page-hydranten-*.do`), auch dieselben Prüf-Intervalle (`2307` Allgemeine, `1993` Jährliche Überprüfung) und dieselben Mängel-Status.
+
+Baum: Löschwasserbrunnen → „Groß (über 1600 Liter) für Saugbetrieb“ (`ID_6`). OF Musterdorf hat dort 2 Brunnen:
+`1` (id 100001) und `Einsatzbrunnen` (id 100002), beide ohne Prüfungen, Mängel und Prüfwerte.
+Der Linktext ist `Identifikation, Straße Hausnr, Ort`.
+
+### Stammdaten (`ws-page-hydranten-Stamm.do`, „Ändern“ bzw. „Neue Wasserentnahmestelle“ → `?id=-1`)
+
+| Feld | name | Hinweis |
+|---|---|---|
+| Art | `art` (jqxComboBox) | `13041` = Löschwasserbrunnen; Neu-Vorgabe ist `13044` Beregnungsbrunnen |
+| Typ | `typ` (jqxComboBox) | hängt von Art ab. Brunnen: `13466` Groß/Saug, `13465` Mittel/Saug, `13464` Klein/Saug, `14540`/`14541`/`14542` Groß/Mittel/Klein mit Tiefenpumpe |
+| Identifikation | `geraetenr` | max. 35; Button „Generieren“ (`generateIdentifikationButton`) |
+| Inventarnummer | `inventarnr` | max. 30 |
+| Leitungsart | `leitungsArt` | Druckwasser-, Einspeise-, Saugwasserleitung |
+| Leitungsdurchmesser | `leitungsDurchmesser` | 25 … 1000 |
+| Wasserlieferung | `wasserlieferung` | Text |
+| Adresse | `strasse`, `hausnr`, `plz`, `ort`, `ortsteil` | |
+| Koordinaten | `longitude`, `latitude` | Dezimalgrad mit Punkt |
+| Genaue Lage | `bemerkung` | Textarea |
+| Funktionstüchtig | hidden `funktion` | |
+
+Achtung: Die Maske „Neu“ übernimmt die Adresse und Koordinaten des zuletzt geöffneten Eintrags. Beim Anlegen alle Felder überschreiben.
+Keine Felder sind als Pflicht markiert. Ob die Art-Änderung das Formular neu lädt (wie das Intervall), ist nicht geprüft.
+
+### Mängel (`ws-page-hydranten-Mangel.do`)
+
+`mangelNr` max. 10, `mangel` max. 80, `meldendePerson` max. 100 (vorbelegt mit Kontoname). Liste zeigt Nummer, Status, Datum, Mangel.
+Nummernschema unbekannt: In OF Musterdorf wurde noch kein Mangel an einem Brunnen gefunden.
+
+### Prüfwerte (`ws-page-hydranten-Werte.do`)
+
+Felder: `pruefung` (Auswahl einer **bestehenden** Prüfung), `bezeich`, `kurzel`, `einheit`, `wert`, `urteil`, `minwert`, `maxwert`, `param` (je max. 80).
+Prüfwerte hängen also an einer gespeicherten Prüfung. Reihenfolge: zuerst die Prüfung speichern, dann z. B. „Eingangsdruck bei 5 bar“ und „bei 8 bar“ als Prüfwerte anlegen.
