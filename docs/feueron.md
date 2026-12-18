@@ -76,8 +76,11 @@ Der Linktext ist `Identifikation, Straße Hausnr, Ort`.
 | Genaue Lage | `bemerkung` | Textarea |
 | Funktionstüchtig | hidden `funktion` | |
 
-Achtung: Die Maske „Neu“ übernimmt die Adresse und Koordinaten des zuletzt geöffneten Eintrags. Beim Anlegen alle Felder überschreiben.
-Keine Felder sind als Pflicht markiert. Ob die Art-Änderung das Formular neu lädt (wie das Intervall), ist nicht geprüft.
+Pflichtfelder (rotes *): Art, Typ, Identifikation. „Funktionstüchtig“ ist bei „Neu“ vorbelegt (angehakt).
+Die Maske „Neu“ übernimmt manchmal Adresse und Koordinaten des zuletzt geöffneten Eintrags. Beim Anlegen alle Felder überschreiben.
+Eine Änderung der **Art** lädt das Formular neu (wie das Intervall); danach passt die Typ-Liste zur Art. Art per Klick in die Liste setzen.
+Nach dem Neuladen stehen leere Koordinaten als `0.0` im Formular.
+„Generieren“ lädt das Formular neu und setzt eine Identifikation aus Art-Kürzel und Zähler (Beispiel: `LB-110`), ohne zu speichern.
 
 ### Mängel (`ws-page-hydranten-Mangel.do`)
 
@@ -88,3 +91,10 @@ Nummernschema unbekannt: In OF Musterdorf wurde noch kein Mangel an einem Brunne
 
 Felder: `pruefung` (Auswahl einer **bestehenden** Prüfung), `bezeich`, `kurzel`, `einheit`, `wert`, `urteil`, `minwert`, `maxwert`, `param` (je max. 80).
 Prüfwerte hängen also an einer gespeicherten Prüfung. Reihenfolge: zuerst die Prüfung speichern, dann z. B. „Eingangsdruck bei 5 bar“ und „bei 8 bar“ als Prüfwerte anlegen.
+Bei „Neuer Eintrag“ ist die jüngste Prüfung vorgewählt (Text „Intervall Datum Uhrzeit“). `einheit` hat `maxlength=0`, lässt sich per Skript aber setzen und wird gespeichert.
+
+### Test am 18.12.2026 (mit Freigabe)
+
+Testbrunnen `LB-MSD-Test-01` angelegt (Löschwasserbrunnen, Groß/Saug, ohne Adresse, nicht funktionstüchtig, Bemerkung „Testeintrag … kann gelöscht werden“).
+Daran eine Prüfung (18.12.2026 12:00, Allgemeine Überprüfung) und ein Prüfwert (PE5, −0,4 bar) gespeichert – alles erfolgreich.
+Beobachtung: Bei der Prüfung blieb „Prüfer“ leer, wenn nichts eingetragen wird (keine Vorbelegung).
