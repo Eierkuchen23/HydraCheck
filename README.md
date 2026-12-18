@@ -27,11 +27,13 @@ Einstellungen werden in `%APPDATA%\HydraCheck\einstellungen.json` gespeichert.
 
 **Einstellungen…** (Menü, beim ersten Start automatisch): Name der eigenen Feuerwehr („Bearbeitet durch“), Gesamtdauer je Karte, Kürzel für die Löschbrunnen-Kennung sowie PLZ/Ort/Ortsteil als Vorgabe für neue Brunnen. Das Programm ist auf keine Ortswehr voreingestellt.
 
+Optional **FeuerON-Anmeldung**: Gemeinde/Stadt (wie auf der Anmeldeseite), Benutzername und Passwort. Benutzername und Passwort liegen verschlüsselt in der Windows-Anmeldeinformationsverwaltung (Eintrag `HydraCheck/FeuerON`, nur für das eigene Windows-Konto), nicht in der Einstellungsdatei. Abwählen löscht den Eintrag. Ohne gespeicherte Daten, oder wenn die automatische Anmeldung nicht klappt, meldet man sich wie bisher selbst im Edge-Fenster an.
+
 ## Übertragung nach FeuerON
 
 Nach dem Erstellen der Karten: **Nach FeuerON übertragen…**
 
-- Es öffnet sich ein Edge-Fenster. Dort selbst anmelden, das Programm speichert keine Zugangsdaten.
+- Es öffnet sich ein Edge-Fenster. Dort selbst anmelden, oder das Programm meldet sich mit den unter „Einstellungen…“ gespeicherten Zugangsdaten an.
 - Einstellbar: Intervall (Standard: Jährliche Überprüfung), Prüfer (leer = Name des FeuerON-Kontos, max. 25 Zeichen), Uhrzeit (Pflichtfeld, Standard 12:00).
 - „Nur testen“ (optional) füllt die Formulare aus und bricht ohne Speichern ab.
 - „Prüfung bestanden“ entspricht „Hydrant in Ordnung“. Bei „nicht in Ordnung“ wird am Hydranten „Funktionstüchtig“ entfernt.

@@ -14,8 +14,9 @@ from datetime import date
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from . import feueron
+from . import feueron, zugang
 from . import brunnen as bm
+from .organisationen import ORGANISATIONEN
 from .brunnen_gui import BrunnenTab
 from .pruefkarte import MAENGEL, Hydrant, fuelle_karte, lese_karte
 
@@ -32,7 +33,9 @@ STANDARD = {"ordner": "", "ziel": "", "bearbeiter": "", "dauer": "0,7",
             "intervall": feueron.INTERVALLE[0], "intervall_brunnen": feueron.INTERVALLE[0],
             "pruefer": "", "zeit": "12:00",
             # Feuerwehr-spezifisch, über „Einstellungen…“ (beim ersten Start abgefragt)
-            "eingerichtet": False, "kuerzel": "", "plz": "", "ort": "", "ortsteil": ""}
+            "eingerichtet": False, "kuerzel": "", "plz": "", "ort": "", "ortsteil": "",
+            # nur gesetzt, wenn die FeuerON-Zugangsdaten gespeichert sind (siehe zugang.py)
+            "organisation": ""}
 
 
 def neuer_zustand() -> dict:
@@ -597,12 +600,83 @@ class EinstellungenDialog(tk.Toplevel):
         self.lbl_bsp.grid(row=3, column=2, sticky="w", padx=(6, 0))
         self.v["kuerzel"].trace_add("write", lambda *_: self._beispiel())
         self._beispiel()
+        self._baue_zugang(f, len(zeilen) + 1)
         u = ttk.Frame(self, padding=(12, 0, 12, 12))
         u.pack(fill="x")
         ttk.Button(u, text="Speichern", command=self._ok).pack(side="right")
         if not erststart:
             ttk.Button(u, text="Abbrechen", command=self.destroy).pack(side="right", padx=6)
         self.grab_set()
+
+    def _baue_zugang(self, f: ttk.Frame, zeile: int) -> None:
+        try:
+            gespeichert = zugang.lesen()
+        except OSError:
+            gespeichert = None
+        org = self.app.einst.get("organisation", "")
+        self.var_merken = tk.BooleanVar(value=bool(gespeichert and org))
+        self.var_org = tk.StringVar(value=org)
+        self.var_benutzer = tk.StringVar(value=gespeichert[0] if gespeichert else "")
+        self.var_passwort = tk.StringVar(value=gespeichert[1] if gespeichert else "")
+        z = ttk.LabelFrame(f, text="FeuerON-Anmeldung (optional)", padding=8)
+        z.grid(row=zeile, column=0, columnspan=3, sticky="we", pady=(12, 0))
+        ttk.Checkbutton(z, text="Zugangsdaten speichern und automatisch anmelden", variable=self.var_merken,
+                        command=self._zugang_status).grid(row=0, column=0, columnspan=2, sticky="w")
+        ttk.Label(z, text="Gemeinde/Stadt:").grid(row=1, column=0, sticky="w", pady=2)
+        self.cb_org = ttk.Combobox(z, textvariable=self.var_org, values=ORGANISATIONEN, width=40)
+        self.cb_org.grid(row=1, column=1, sticky="w", pady=2)
+        self.cb_org.bind("<KeyRelease>", self._org_filter)
+        ttk.Label(z, text="Benutzername:").grid(row=2, column=0, sticky="w", pady=2)
+        self.ent_benutzer = ttk.Entry(z, textvariable=self.var_benutzer, width=30)
+        self.ent_benutzer.grid(row=2, column=1, sticky="w", pady=2)
+        ttk.Label(z, text="Passwort:").grid(row=3, column=0, sticky="w", pady=2)
+        self.ent_passwort = ttk.Entry(z, textvariable=self.var_passwort, width=30, show="•")
+        self.ent_passwort.grid(row=3, column=1, sticky="w", pady=2)
+        ttk.Label(z, foreground="#555", justify="left", wraplength=560, text=(
+            "Freiwillig. Gespeichert wird verschlüsselt in der Windows-Anmeldeinformationsverwaltung, nur für "
+            "dieses Windows-Konto – nicht in einer Datei des Programms.\n"
+            "Ohne gespeicherte Zugangsdaten, oder wenn die automatische Anmeldung nicht klappt, meldest du dich "
+            "wie bisher selbst im Edge-Fenster an.")).grid(row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self._zugang_status()
+
+    def _zugang_status(self) -> None:
+        zustand = "normal" if self.var_merken.get() else "disabled"
+        self.cb_org.config(state=zustand)
+        self.ent_benutzer.config(state=zustand)
+        self.ent_passwort.config(state=zustand)
+
+    def _org_filter(self, e) -> None:
+        if e.keysym in ("Up", "Down", "Return", "Escape", "Tab"):
+            return
+        t = self.var_org.get().strip().lower()
+        self.cb_org.config(values=[o for o in ORGANISATIONEN if t in o.lower()] if t else ORGANISATIONEN)
+
+    def _zugang_speichern(self) -> bool:
+        if not self.var_merken.get():
+            try:
+                zugang.loeschen()
+            except OSError as ex:
+                messagebox.showerror("Zugangsdaten", f"Löschen fehlgeschlagen: {ex}", parent=self)
+                return False
+            self.app.einst["organisation"] = ""
+            return True
+        org = self.var_org.get().strip()
+        benutzer, passwort = self.var_benutzer.get().strip(), self.var_passwort.get()
+        if org not in ORGANISATIONEN:
+            messagebox.showerror("Zugangsdaten", "Bitte die Gemeinde/Stadt aus der Liste wählen "
+                                                 "(wie auf der FeuerON-Anmeldeseite).", parent=self)
+            return False
+        if not benutzer or not passwort:
+            messagebox.showerror("Zugangsdaten", "Bitte Benutzername und Passwort eintragen – oder "
+                                                 "„Zugangsdaten speichern“ abwählen.", parent=self)
+            return False
+        try:
+            zugang.speichern(benutzer, passwort)
+        except OSError as ex:
+            messagebox.showerror("Zugangsdaten", f"Speichern fehlgeschlagen: {ex}", parent=self)
+            return False
+        self.app.einst["organisation"] = org
+        return True
 
     def _beispiel(self) -> None:
         k = self.v["kuerzel"].get().strip().upper()
@@ -617,6 +691,8 @@ class EinstellungenDialog(tk.Toplevel):
         if not re.fullmatch(r"[A-Z0-9ÄÖÜ]{0,8}", w["kuerzel"]):
             messagebox.showerror("Einstellungen", "Kürzel bitte nur aus Buchstaben/Ziffern, höchstens 8 Zeichen.",
                                  parent=self)
+            return
+        if not self._zugang_speichern():
             return
         self.app.var_bearbeiter.set(w.pop("bearbeiter"))
         self.app.var_dauer.set(w.pop("dauer"))
@@ -675,8 +751,8 @@ class FeuerOnDialog(tk.Toplevel):
         self.btn = ttk.Button(u, text="Browser öffnen und übertragen", command=self._start)
         self.btn.pack(side="right")
         self.protocol("WM_DELETE_WINDOW", self._schliessen)
-        self._log("Nach dem Start öffnet sich ein Edge-Fenster. Dort selbst bei FeuerON anmelden – "
-                  "das Programm speichert keine Zugangsdaten.")
+        self.zugang = zugang.fuer_anmeldung(app.einst.get("organisation", ""))
+        self._log(zugang.hinweis(self.zugang))
 
     def _log(self, text: str) -> None:
         self.txt.config(state="normal")
@@ -737,7 +813,7 @@ class FeuerOnDialog(tk.Toplevel):
         zeilen = []
         try:
             fo.start()
-            fo.anmelden()
+            fo.anmelden(self.zugang)
             pruefer = next((e.pruefer for _, e in eintraege if e.pruefer), "") or fo.kontoname()
             log(f"Prüfer: {pruefer or '(leer)'}")
             for h, e in eintraege:

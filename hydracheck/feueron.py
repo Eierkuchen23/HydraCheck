@@ -1,6 +1,7 @@
 """Übertragung der Prüfergebnisse nach FeuerON (Browser-Automatisierung mit Playwright/Edge).
 
-Der Nutzer meldet sich im geöffneten Browserfenster selbst an; das Programm speichert keine Zugangsdaten.
+Anmeldung: selbst im geöffneten Browserfenster oder – falls in den Einstellungen gespeichert (zugang.py) –
+automatisch; klappt das nicht, bleibt die Anmeldung von Hand möglich.
 Aufbau der FeuerON-Masken: siehe docs/feueron.md.
 """
 from __future__ import annotations
@@ -112,13 +113,46 @@ class FeuerOn:
         self.page = self._browser.new_page(viewport={"width": 1280, "height": 900})
         self.page.set_default_timeout(20000)
 
-    def anmelden(self, warte_sekunden: int = 600) -> None:
-        """Öffnet die Anmeldeseite und wartet, bis der Nutzer sich angemeldet hat."""
-        self.page.goto(LOGIN)
-        self.log("Bitte im Browserfenster bei FeuerON anmelden …")
+    def _automatisch_anmelden(self, organisation: str, benutzer: str, passwort: str) -> bool:
+        """Füllt die Anmeldeseite aus und klickt „Anmelden“. False, wenn die Seite nicht passt."""
+        p = self.page
         try:
-            self.page.wait_for_url(lambda u: "feueron" in u and "login.do" not in u and "logout" not in u,
-                                   timeout=warte_sekunden * 1000)
+            idx = p.evaluate("""n => [...document.querySelectorAll('select[name=selectedOrganisationIndex] option')]
+                                     .findIndex(o => o.text.trim() === n)""", organisation)
+            if idx < 0:
+                self.log(f"Gemeinde/Stadt „{organisation}“ steht nicht auf der Anmeldeseite.")
+                return False
+            p.evaluate("i => jQuery('#selectedOrganisationIndex').jqxDropDownList('selectIndex', i)", idx)
+            p.fill("input[name=zmsLoginName]", benutzer)
+            p.fill("input[name=zmsLoginPassword]", passwort)
+            p.click("#loginButton")
+            return True
+        except Exception as ex:  # noqa: BLE001 – dann eben von Hand
+            self.log(f"Automatisches Ausfüllen nicht möglich ({type(ex).__name__}).")
+            return False
+
+    def anmelden(self, zugang: tuple[str, str, str] | None = None, warte_sekunden: int = 600) -> None:
+        """Öffnet die Anmeldeseite und wartet, bis die Anmeldung erfolgt ist.
+
+        zugang = (Gemeinde/Stadt, Benutzername, Passwort): erst automatisch versuchen; klappt das nicht,
+        meldet sich der Nutzer wie ohne gespeicherte Zugangsdaten selbst im Browserfenster an.
+        """
+        angemeldet = lambda u: "feueron" in u and "login.do" not in u and "logout" not in u  # noqa: E731
+        self.page.goto(LOGIN)
+        if zugang:
+            self.page.wait_for_load_state("networkidle")
+            self.log("Anmeldung mit den gespeicherten Zugangsdaten …")
+            if self._automatisch_anmelden(*zugang):
+                try:
+                    self.page.wait_for_url(angemeldet, timeout=20000)
+                except Exception:  # noqa: BLE001
+                    if self.page.is_closed():
+                        raise FeuerOnFehler("Keine Anmeldung: Browserfenster wurde geschlossen.") from None
+                    self.log("Automatische Anmeldung hat nicht geklappt (Zugangsdaten unter „Einstellungen…“ prüfen).")
+        if not angemeldet(self.page.url):
+            self.log("Bitte im Browserfenster bei FeuerON anmelden …")
+        try:
+            self.page.wait_for_url(angemeldet, timeout=warte_sekunden * 1000)
         except Exception as ex:  # noqa: BLE001
             grund = "Browserfenster wurde geschlossen" if self.page.is_closed() else "Zeit abgelaufen"
             raise FeuerOnFehler(f"Keine Anmeldung: {grund}.") from ex

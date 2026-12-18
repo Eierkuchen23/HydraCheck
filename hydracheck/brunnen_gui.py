@@ -11,7 +11,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 from . import brunnen as bm
-from . import feueron
+from . import feueron, zugang
 from .feueron import Stammdaten
 
 PE5 = ("Eingangsdruck bei 5 bar Ausgangsdruck", "PE5")
@@ -588,8 +588,8 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
                               command=self._start)
         self.btn.pack(side="right")
         self.protocol("WM_DELETE_WINDOW", self._schliessen)
-        self._log("Nach dem Start öffnet sich ein Edge-Fenster. Dort selbst bei FeuerON anmelden – "
-                  "das Programm speichert keine Zugangsdaten.")
+        self.zugang = zugang.fuer_anmeldung(app.einst.get("organisation", ""))
+        self._log(zugang.hinweis(self.zugang))
 
     def _log(self, text: str) -> None:
         self.txt.config(state="normal")
@@ -634,7 +634,7 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
         fo = feueron.FeuerOn(log)
         try:
             fo.start()
-            fo.anmelden()
+            fo.anmelden(self.zugang)
             funktion(fo, log, *args)
         except Exception as ex:  # noqa: BLE001
             log(f"Abbruch: {ex}")

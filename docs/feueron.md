@@ -5,6 +5,7 @@ Untersucht am 07. und 17.12.2026 im Browser, ohne etwas zu speichern.
 ## Navigation
 
 1. Login: `https://www.feueron.de/feueron/login.do`
+   Formular (18.12.2026): Organisation als jqxDropDownList `#selectedOrganisationIndex` über verstecktem `select[name=selectedOrganisationIndex]` (632 Einträge, z. B. „Celle, Stadt“, Wert = Index); Auswahl per `jQuery('#selectedOrganisationIndex').jqxDropDownList('selectIndex', i)`. Danach `input[name=zmsLoginName]`, `input[name=zmsLoginPassword]`, Knopf `#loginButton`. Die Liste für die Einstellungen steht in `hydracheck/organisationen.py`.
 2. Technik: `/feueron/modul-switch.do?modul=ws`, Reiter **Wasserentnahmestellen**
 3. Baum links: Löschwasserbrunnen / Überflurhydrant (`01_ÜH DN 25`) / Unterflurhydrant (`03_UH DN 80`, `04_UH DN 100`). Ein Klick auf einen Typ listet die Hydranten als Links:
    `UH-123-045, Hauptstraße, Musterdorf` → `/feueron/ws-equipmselect.do?id=100003`
