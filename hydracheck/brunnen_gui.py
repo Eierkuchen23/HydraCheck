@@ -414,7 +414,9 @@ class StammDialog(tk.Toplevel):
         self.title("Neuer Löschbrunnen" if b is None else f"Stammdaten {b.stamm.kennung}")
         self.transient(tab.winfo_toplevel())
         self.resizable(False, False)
-        s = b.stamm if b else Stammdaten(kennung="", **bm.STANDARD_ADRESSE)
+        e = tab.app.einst
+        s = b.stamm if b else Stammdaten(kennung="", plz=e.get("plz", ""), ort=e.get("ort", ""),
+                                         ortsteil=e.get("ortsteil", ""))
         self.v = {k: tk.StringVar(value=getattr(s, k)) for k in
                   ("kennung", "typ", "strasse", "hausnr", "plz", "ort", "ortsteil", "lat", "lon",
                    "wasserlieferung", "leitungsart", "durchmesser")}
@@ -441,7 +443,8 @@ class StammDialog(tk.Toplevel):
         kf = ttk.Frame(f)
         ttk.Entry(kf, textvariable=self.v["kennung"], width=36).pack(side="left")
         ttk.Button(kf, text="Vorschlag", command=self._vorschlag).pack(side="left", padx=(4, 0))
-        zeile("Identifikation:", kf, f"Schema {bm.PRAEFIX}<Straße>-NN, max. {feueron.MAX_KENNUNG} Zeichen")
+        zeile("Identifikation:", kf, f"Schema {bm.praefix(e.get('kuerzel', ''))}<Straße>-NN, "
+                                    f"max. {feueron.MAX_KENNUNG} Zeichen")
         self.lbl_laenge = ttk.Label(f, text="", foreground="#555")
         self.lbl_laenge.grid(row=z, column=1, sticky="w")
         z += 1
@@ -484,7 +487,7 @@ class StammDialog(tk.Toplevel):
                                foreground="#b00" if n > feueron.MAX_KENNUNG else "#555")
 
     def _vorschlag(self) -> None:
-        k = bm.kennung_vorschlag(self.v["strasse"].get(), self._andere())
+        k = bm.kennung_vorschlag(self.v["strasse"].get(), self._andere(), self.tab.app.einst.get("kuerzel", ""))
         if not k:
             messagebox.showinfo("Vorschlag", "Bitte zuerst Straße oder Lagebezeichnung eintragen.", parent=self)
             return

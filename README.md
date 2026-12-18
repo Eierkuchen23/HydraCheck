@@ -7,7 +7,7 @@ Desktop-Programm zum Ausfüllen der Hydranten-Prüfkarten des Netzbetreibers CUN
 1. Ordner mit den leeren Prüfkarten wählen (z. B. `H:\Protokolle 2026`).
 2. In der Liste die geprüften Hydranten anhaken (Spalte „Auswahl“ anklicken oder Leertaste). Suche filtert nach Straße, Nummer, ID …
 3. Mängel des ausgewählten Hydranten ankreuzen, optional mit Bemerkung. Text eintragen kreuzt den Mangel automatisch an. Mängel, die auf der Karte nicht vorkommen, sind gesperrt.
-4. Prüfdatum, „Bearbeitet durch“ (Standard: FFW Musterdorf) und Gesamtdauer (Standard: 0,7 h) prüfen.
+4. Prüfdatum, „Bearbeitet durch“ und Gesamtdauer prüfen (Vorgaben aus den Einstellungen).
 5. **Prüfkarten erstellen**.
 
 Abschluss der Prüfung je Hydrant:
@@ -23,7 +23,9 @@ Das Prüfdatum wird in beide Datumsfelder eingetragen.
 
 Die ausgefüllten Karten werden im Zielordner gespeichert, die Originale bleiben unverändert. Der Zielordner ist wählbar; leer bzw. „Standard“ = Unterordner `Ausgefüllt` im Kartenordner. Zusätzlich wird dort `Prüfergebnisse.csv` fortgeschrieben. Diese Datei ist die Grundlage für die spätere Übertragung nach FeuerON.
 
-Einstellungen (Ordner, Zielordner, Bearbeiter, Dauer) werden in `%APPDATA%\HydraCheck\einstellungen.json` gespeichert.
+Einstellungen werden in `%APPDATA%\HydraCheck\einstellungen.json` gespeichert.
+
+**Einstellungen…** (Menü, beim ersten Start automatisch): Name der eigenen Feuerwehr („Bearbeitet durch“), Gesamtdauer je Karte, Kürzel für die Löschbrunnen-Kennung sowie PLZ/Ort/Ortsteil als Vorgabe für neue Brunnen. Das Programm ist auf keine Ortswehr voreingestellt.
 
 ## Übertragung nach FeuerON
 
@@ -43,7 +45,7 @@ Für Löschbrunnen gibt es keine CUN-Karten. Ablauf:
 1. **Aus FeuerON laden…**: alle Löschbrunnen mit Stammdaten, letzter Prüfung und Mängeln. Lokale Prüfungen und neue Brunnen bleiben beim Neuladen erhalten.
 2. Prüfen: Schild, Bügel, Verschluss (in Ordnung / beschädigt / fehlt), liefert Wasser (Ja / sehr schlecht / Nein), Eingangsdruck bei 5 und 8 bar. Bestehende Mängel (alle außer „Erledigt“) bestätigen oder als erledigt markieren, neue Mängel als Freitext.
    „Bestanden“ ist Ja, außer der Brunnen liefert kein oder nur sehr schlecht Wasser (änderbar).
-3. **Neuer Brunnen… / Stammdaten bearbeiten…**: Kennung nach Schema `LB-MSD-<Straße>-NN` (Vorschlag, max. 35 Zeichen), Koordinaten aus Google-Maps-Link, Wasserlieferung in l/min.
+3. **Neuer Brunnen… / Stammdaten bearbeiten…**: Kennung nach Schema `LB-<Kürzel>-<Straße>-NN` (Vorschlag, max. 35 Zeichen), Koordinaten aus Google-Maps-Link, Wasserlieferung in l/min.
 4. **Nach FeuerON übertragen…**: Brunnen anlegen/ändern, Prüfung, Prüfwerte (PE5/PE8 in bar), neue Mängel (Nummer fortlaufend, Status „Neu gemeldet“), bestehende Mängel auf „Erledigt“ setzen bzw. Vermerk „bestätigt bei Prüfung am …“. „Nur testen“ ist voreingestellt.
 
 Die Daten werden laufend in `%APPDATA%\HydraCheck\loeschbrunnen.json` gespeichert (Arbeit ohne Internet möglich). **Liste leeren…** entfernt sie lokal, nicht in FeuerON.

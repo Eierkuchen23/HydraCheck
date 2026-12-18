@@ -15,6 +15,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from . import feueron
+from . import brunnen as bm
 from .brunnen_gui import BrunnenTab
 from .pruefkarte import MAENGEL, Hydrant, fuelle_karte, lese_karte
 
@@ -27,9 +28,11 @@ _APPDATA = Path(os.environ.get("APPDATA", Path.home()))
 EINSTELLUNGEN = _APPDATA / "HydraCheck" / "einstellungen.json"
 EINSTELLUNGEN_ALT = _APPDATA / "FeuerOnAbgleich" / "einstellungen.json"   # vor der Umbenennung
 BRUNNEN_DATEI = EINSTELLUNGEN.parent / "loeschbrunnen.json"
-STANDARD = {"ordner": "", "ziel": "", "bearbeiter": "FFW Musterdorf", "dauer": "0,7",
+STANDARD = {"ordner": "", "ziel": "", "bearbeiter": "", "dauer": "0,7",
             "intervall": feueron.INTERVALLE[0], "intervall_brunnen": feueron.INTERVALLE[0],
-            "pruefer": "", "zeit": "12:00"}
+            "pruefer": "", "zeit": "12:00",
+            # Feuerwehr-spezifisch, über „Einstellungen…“ (beim ersten Start abgefragt)
+            "eingerichtet": False, "kuerzel": "", "plz": "", "ort": "", "ortsteil": ""}
 
 
 def neuer_zustand() -> dict:
@@ -93,9 +96,17 @@ class App(tk.Tk):
         self.var_filter = tk.StringVar()
         self.var_filter.trace_add("write", lambda *_: self._fuelle_liste())
 
+        menue = tk.Menu(self)
+        menue.add_command(label="Einstellungen…", command=self.einstellungen)
+        self.config(menu=menue)
         self._baue_oberflaeche()
         if self.var_ordner.get():
             self.after(100, self._lade_ordner)
+        if not self.einst.get("eingerichtet"):
+            self.after(300, lambda: self.einstellungen(erststart=True))
+
+    def einstellungen(self, erststart: bool = False) -> None:
+        EinstellungenDialog(self, erststart)
 
     # ---------- Aufbau ----------
     def _baue_oberflaeche(self) -> None:
@@ -522,14 +533,9 @@ class App(tk.Tk):
             w.writerows(zeilen)
 
     def _speichere(self) -> None:
-        speichere_einstellungen({"ordner": self.var_ordner.get(),
-                                 "ziel": self.var_ziel.get().strip(),
-                                 "bearbeiter": self.var_bearbeiter.get(),
-                                 "dauer": self.var_dauer.get(),
-                                 "intervall": self.einst["intervall"],
-                                 "intervall_brunnen": self.einst["intervall_brunnen"],
-                                 "pruefer": self.einst["pruefer"],
-                                 "zeit": self.einst["zeit"]})
+        self.einst.update(ordner=self.var_ordner.get(), ziel=self.var_ziel.get().strip(),
+                          bearbeiter=self.var_bearbeiter.get(), dauer=self.var_dauer.get())
+        speichere_einstellungen(self.einst)
 
     # ---------- FeuerON ----------
     def _feueron(self) -> None:
@@ -549,6 +555,70 @@ class App(tk.Tk):
     def destroy(self) -> None:
         self._speichere()
         super().destroy()
+
+
+class EinstellungenDialog(tk.Toplevel):
+    """Angaben der eigenen Feuerwehr; das Programm ist auf keine Ortswehr voreingestellt."""
+
+    def __init__(self, app: App, erststart: bool) -> None:
+        super().__init__(app)
+        self.app = app
+        self.title("Einstellungen – eigene Feuerwehr")
+        self.transient(app)
+        self.resizable(False, False)
+        e = app.einst
+        self.v = {"bearbeiter": tk.StringVar(value=app.var_bearbeiter.get()),
+                  "dauer": tk.StringVar(value=app.var_dauer.get()),
+                  **{k: tk.StringVar(value=e.get(k, "")) for k in ("kuerzel", "plz", "ort", "ortsteil")}}
+        f = ttk.Frame(self, padding=12)
+        f.pack(fill="both", expand=True)
+        if erststart:
+            ttk.Label(f, text="Willkommen bei HydraCheck Celle!\nBitte die Angaben der eigenen Feuerwehr eintragen. "
+                              "Sie lassen sich später über „Einstellungen…“ ändern.",
+                      justify="left").grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
+        zeilen = [
+            ("Feuerwehr („Bearbeitet durch“):", "bearbeiter", 32, "z. B. FFW Musterdorf – steht auf den Prüfkarten"),
+            ("Gesamtdauer je Karte (h):", "dauer", 6, "Vorgabe für die Prüfkarten"),
+            ("Kürzel für Löschbrunnen:", "kuerzel", 8, ""),
+            ("PLZ (neue Brunnen):", "plz", 8, "Vorgaben für „Neuer Brunnen…“"),
+            ("Ort:", "ort", 32, ""),
+            ("Ortsteil:", "ortsteil", 32, ""),
+        ]
+        for i, (text, key, breite, hinweis) in enumerate(zeilen, start=1):
+            ttk.Label(f, text=text).grid(row=i, column=0, sticky="w", pady=2)
+            ttk.Entry(f, textvariable=self.v[key], width=breite).grid(row=i, column=1, sticky="w", pady=2)
+            if hinweis:
+                ttk.Label(f, text=hinweis, foreground="#555").grid(row=i, column=2, sticky="w", padx=(6, 0))
+        self.lbl_bsp = ttk.Label(f, text="", foreground="#555")
+        self.lbl_bsp.grid(row=3, column=2, sticky="w", padx=(6, 0))
+        self.v["kuerzel"].trace_add("write", lambda *_: self._beispiel())
+        self._beispiel()
+        u = ttk.Frame(self, padding=(12, 0, 12, 12))
+        u.pack(fill="x")
+        ttk.Button(u, text="Speichern", command=self._ok).pack(side="right")
+        if not erststart:
+            ttk.Button(u, text="Abbrechen", command=self.destroy).pack(side="right", padx=6)
+        self.grab_set()
+
+    def _beispiel(self) -> None:
+        k = self.v["kuerzel"].get().strip().upper()
+        self.lbl_bsp.config(text=f"Kennung z. B. {bm.praefix(k)}Schulstraße-01")
+
+    def _ok(self) -> None:
+        w = {k: v.get().strip() for k, v in self.v.items()}
+        w["kuerzel"] = w["kuerzel"].upper()
+        if not w["bearbeiter"]:
+            messagebox.showerror("Einstellungen", "Bitte den Namen der Feuerwehr eintragen.", parent=self)
+            return
+        if not re.fullmatch(r"[A-Z0-9ÄÖÜ]{0,8}", w["kuerzel"]):
+            messagebox.showerror("Einstellungen", "Kürzel bitte nur aus Buchstaben/Ziffern, höchstens 8 Zeichen.",
+                                 parent=self)
+            return
+        self.app.var_bearbeiter.set(w.pop("bearbeiter"))
+        self.app.var_dauer.set(w.pop("dauer"))
+        self.app.einst.update(w, eingerichtet=True)
+        self.app._speichere()
+        self.destroy()
 
 
 class FeuerOnDialog(tk.Toplevel):

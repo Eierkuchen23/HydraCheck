@@ -8,10 +8,8 @@ from pathlib import Path
 
 from .feueron import ERLEDIGT, MAX_KENNUNG, Mangel, Stammdaten
 
-PRAEFIX = "LB-MSD-"
 PRUEFPUNKTE = ["Schild", "Bügel", "Verschluss"]
 ZUSTAENDE = ["in Ordnung", "beschädigt", "fehlt"]
-STANDARD_ADRESSE = {"plz": "12345", "ort": "Musterdorf", "ortsteil": "Musterdorf"}
 BESTAETIGT, ERLEDIGEN = "bestätigt", "erledigt"
 WASSER = {"ja": "", "schlecht": "liefert nur sehr schlecht Wasser", "nein": "liefert kein Wasser"}
 
@@ -130,14 +128,20 @@ def norm_kennung(k: str) -> str:
     return re.sub(r"\s+", " ", k.strip()).lower()
 
 
-def kennung_vorschlag(strasse: str, vorhandene: list[str]) -> str:
-    """LB-MSD-<Straße>-NN; NN = nächste freie Nummer für diese Straße."""
+def praefix(kuerzel: str) -> str:
+    """„LB-<Kürzel>-“, ohne Kürzel „LB-“."""
+    return f"LB-{kuerzel}-" if kuerzel else "LB-"
+
+
+def kennung_vorschlag(strasse: str, vorhandene: list[str], kuerzel: str = "") -> str:
+    """LB-<Kürzel>-<Straße>-NN; NN = nächste freie Nummer für diese Straße."""
     strasse = re.sub(r"\s+", " ", strasse.strip())
     if not strasse:
         return ""
-    muster = re.compile(rf"^{re.escape(PRAEFIX + strasse)}-(\d+)$", re.I)
+    start = praefix(kuerzel) + strasse
+    muster = re.compile(rf"^{re.escape(start)}-(\d+)$", re.I)
     nummern = [int(m.group(1)) for k in vorhandene if (m := muster.match(k.strip()))]
-    return f"{PRAEFIX}{strasse}-{max(nummern, default=0) + 1:02d}"
+    return f"{start}-{max(nummern, default=0) + 1:02d}"
 
 
 def kennung_fehler(kennung: str, andere: list[str]) -> str:
