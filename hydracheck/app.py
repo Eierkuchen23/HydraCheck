@@ -88,7 +88,7 @@ class App(tk.Tk):
         self.aktuell: Hydrant | None = None
         self._lade_formular = False
 
-        self.var_ordner = tk.StringVar(value=self.einst["ordner"])
+        self.var_ordner = tk.StringVar()   # leer starten; der letzte Ordner ist nur Startpunkt für „Wählen…“
         self.var_ziel = tk.StringVar(value=self.einst["ziel"])   # leer = Unterordner "Ausgefüllt"
         self.var_datum = tk.StringVar(value=date.today().strftime("%d.%m.%Y"))
         self.var_bearbeiter = tk.StringVar(value=self.einst["bearbeiter"])
@@ -100,8 +100,6 @@ class App(tk.Tk):
         menue.add_command(label="Einstellungen…", command=self.einstellungen)
         self.config(menu=menue)
         self._baue_oberflaeche()
-        if self.var_ordner.get():
-            self.after(100, self._lade_ordner)
         if not self.einst.get("eingerichtet"):
             self.after(300, lambda: self.einstellungen(erststart=True))
 
@@ -252,7 +250,12 @@ class App(tk.Tk):
         return Path(z) if z else Path(self.var_ordner.get()).joinpath(AUSGABE_ORDNER)
 
     def _ziel_geaendert(self) -> None:
-        hinweis = "" if self.var_ziel.get().strip() else f"Standard: {self._ziel()}"
+        if self.var_ziel.get().strip():
+            hinweis = ""
+        elif self.var_ordner.get():
+            hinweis = f"Standard: {self._ziel()}"
+        else:
+            hinweis = f"Standard: Unterordner „{AUSGABE_ORDNER}“ im Ordner mit den Prüfkarten"
         self.lbl_ziel.config(text=hinweis)
         if self.hydranten:
             self._fuelle_liste()
@@ -264,7 +267,8 @@ class App(tk.Tk):
 
     # ---------- Laden ----------
     def _waehle_ordner(self) -> None:
-        pfad = filedialog.askdirectory(initialdir=self.var_ordner.get() or None)
+        start = self.var_ordner.get() or self.einst.get("ordner", "")
+        pfad = filedialog.askdirectory(initialdir=start if start and Path(start).is_dir() else None)
         if pfad:
             self.var_ordner.set(pfad)
             self._lade_ordner()
@@ -533,7 +537,7 @@ class App(tk.Tk):
             w.writerows(zeilen)
 
     def _speichere(self) -> None:
-        self.einst.update(ordner=self.var_ordner.get(), ziel=self.var_ziel.get().strip(),
+        self.einst.update(ordner=self.var_ordner.get() or self.einst.get("ordner", ""), ziel=self.var_ziel.get().strip(),
                           bearbeiter=self.var_bearbeiter.get(), dauer=self.var_dauer.get())
         speichere_einstellungen(self.einst)
 
@@ -654,7 +658,7 @@ class FeuerOnDialog(tk.Toplevel):
         self.var_zeit = tk.StringVar(value=app.einst.get("zeit", "12:00"))
         ttk.Entry(f, textvariable=self.var_zeit, width=8).grid(row=2, column=1, sticky="w", padx=4, pady=(4, 0))
         ttk.Label(f, text="(Pflichtfeld in FeuerON)", foreground="#555").grid(row=2, column=2, sticky="w")
-        self.var_test = tk.BooleanVar(value=True)
+        self.var_test = tk.BooleanVar(value=False)
         ttk.Checkbutton(f, text="Nur testen: Formulare ausfüllen, aber nicht speichern",
                         variable=self.var_test).grid(row=3, column=0, columnspan=3, sticky="w", pady=(6, 0))
         info = f"Prüfdatum {datum} · {len(self.liste)} Hydrant(en) werden übertragen"

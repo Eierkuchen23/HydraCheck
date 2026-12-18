@@ -544,6 +544,7 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
         self.transient(tab.winfo_toplevel())
         self.q: queue.Queue = queue.Queue()
         self.laeuft = False
+        self._ergebnis = None
 
         f = ttk.Frame(self, padding=8)
         f.pack(fill="x")
@@ -561,7 +562,7 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
             ttk.Label(f, text="Uhrzeit:").grid(row=2, column=0, sticky="w", pady=(4, 0))
             self.var_zeit = tk.StringVar(value=app.einst.get("zeit", "12:00"))
             ttk.Entry(f, textvariable=self.var_zeit, width=8).grid(row=2, column=1, sticky="w", padx=4, pady=(4, 0))
-            self.var_test = tk.BooleanVar(value=True)
+            self.var_test = tk.BooleanVar(value=False)
             ttk.Checkbutton(f, text="Nur testen: Formulare ausfüllen, aber nicht speichern",
                             variable=self.var_test).grid(row=3, column=0, columnspan=3, sticky="w", pady=(6, 0))
             neu = sum(b.fid is None for b in liste)
@@ -573,6 +574,11 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
         else:
             ttk.Label(f, text="Lädt alle Löschbrunnen mit Stammdaten, letzter Prüfung und Mängeln. "
                               "Lokale Prüfungen und neue Brunnen bleiben erhalten.").pack(anchor="w")
+        vorgang = "Ladens" if modus == "laden" else "Übertragens"
+        ttk.Label(self, text=f"Wichtig: Während des {vorgang} nicht im Edge-Fenster klicken oder scrollen – "
+                             "das Programm bedient FeuerON selbst.", foreground="#b00000",
+                  font=("Segoe UI", 9, "bold"), wraplength=560, justify="left").pack(anchor="w", padx=8,
+                                                                                     pady=(0, 6))
 
         self.txt = tk.Text(self, height=18, state="disabled", wrap="word")
         self.txt.pack(fill="both", expand=True, padx=8)
@@ -720,6 +726,22 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
             if speichern:
                 self.q.put(("ok", idx, erg))
         log(f"{ok} erfolgreich, {fehler} Fehler." + ("" if speichern else " (Test – nichts gespeichert)"))
+        self.q.put(("ergebnis", ok, fehler, test))
+
+    def _meldung(self) -> None:
+        erg, self._ergebnis = self._ergebnis, None
+        if erg is None:
+            messagebox.showerror("Abgebrochen", "Übertragung abgebrochen – Details im Protokoll.", parent=self)
+            return
+        ok, fehler, test = erg
+        if fehler:
+            messagebox.showwarning("Fertig mit Fehlern",
+                                   f"{ok} erfolgreich, {fehler} Fehler – Details im Protokoll.", parent=self)
+        elif test:
+            messagebox.showinfo("Test erfolgreich", f"Test erfolgreich ({ok} Löschbrunnen) – nichts gespeichert.",
+                                parent=self)
+        else:
+            messagebox.showinfo("Fertig", f"Fertig – {ok} Löschbrunnen in FeuerON gespeichert.", parent=self)
 
     def _abholen(self) -> None:
         try:
@@ -733,10 +755,14 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
                     idx, erg = daten
                     if erg:
                         self.tab.uebertragen_ok(self.liste[idx], erg)
+                elif art == "ergebnis":
+                    self._ergebnis = daten
                 elif art == "ende":
                     self._log(daten[0])
                     self.laeuft = False
                     self.btn.state(["!disabled"])
+                    if self.modus == "uebertragen":
+                        self._meldung()
                     return
         except queue.Empty:
             pass
