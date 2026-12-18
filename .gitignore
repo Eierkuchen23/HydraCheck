@@ -8,3 +8,4 @@ dist/
 # Prüfkarten / Ergebnisse (echte Daten)
 *.pdf
 *.csv
+*.xlsx
