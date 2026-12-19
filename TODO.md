@@ -15,7 +15,7 @@
 
 ## Vor dem Öffentlichmachen des Repos
 
-- [ ] **Lizenz EUPL-1.2** (entschieden 19.12.2026): Lizenztext als `LICENSE` ins Repo, Hinweis im README. OSI-anerkannt, Voraussetzung für SignPath.
+- [x] **Lizenz EUPL-1.2** (19.12.2026): Lizenztext als `LICENSE` im Repo, Hinweis im README. OSI-anerkannt, Voraussetzung für SignPath.
 
 - [x] Repo-Inhalt und Git-Historie auf personenbezogene Daten und interne Angaben geprüft und bereinigt (19.12.2026): Ortsangaben neutralisiert, Commit-E-Mail auf GitHub-noreply umgeschrieben.
 

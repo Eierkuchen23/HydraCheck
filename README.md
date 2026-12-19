@@ -77,3 +77,7 @@ Die exe ist nicht digital signiert. Windows zeigt deshalb beim ersten Start „D
 ## Offen
 
 - Hydranten: Speichern in FeuerON noch nicht mit einem echten Hydranten getestet (der gleiche Code ist am Testbrunnen erfolgreich gelaufen).
+
+## Lizenz
+
+HydraCheck steht unter der [European Union Public Licence 1.2 (EUPL-1.2)](LICENSE). Die EUPL gilt in allen Amtssprachen der EU gleichermaßen; der deutsche Wortlaut steht im [Amtsblatt der EU](https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:32017D0863).
