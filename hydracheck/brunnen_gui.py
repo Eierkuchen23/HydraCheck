@@ -218,7 +218,9 @@ class BrunnenTab(ttk.Frame):
             self.lbl_info.config(text=f"{s.typ}  ·  Wasserlieferung {s.wasserlieferung or '–'} l/min  ·  {koord}\n"
                                       f"Funktionstüchtig: {'ja' if s.funktion else 'nein'}  ·  "
                                       f"letzte Prüfung {b.letzte_pruefung or '–'}"
-                                      + ("  ·  noch nicht in FeuerON" if b.fid is None else ""))
+                                      + ("  ·  noch nicht in FeuerON" if b.fid is None else "")
+                                      + f"\n{b.bild_text()}"
+                                      + (f"  ·  neues Bild wird übertragen: {Path(b.bild).name}" if b.bild else ""))
         zustand = ["!disabled"] if b else ["disabled"]
         for w in self.wid + [self.cb_aktiv]:
             w.state(zustand)
@@ -390,7 +392,7 @@ class BrunnenTab(ttk.Frame):
             b.geaendert = False
             b.kennung_feueron = b.stamm.kennung
         if ergebnis.get("bild"):
-            b.bild = ""
+            b.bild, b.bild_feueron = "", True
         if ergebnis.get("pruefung"):
             datum = ergebnis["pruefung"]
             if feueron._datum_key(datum) >= feueron._datum_key(b.letzte_pruefung or ""):
@@ -477,7 +479,7 @@ class StammDialog(tk.Toplevel):
                                                                                 expand=True)
         ttk.Button(bf, text="Wählen…", command=self._bild_waehlen).pack(side="left", padx=(4, 0))
         ttk.Button(bf, text="Entfernen", command=lambda: self.var_bild.set("")).pack(side="left", padx=(4, 0))
-        zeile("Bild:", bf, "ersetzt beim Übertragen das Bild in FeuerON")
+        zeile("Bild:", bf, b.bild_text() if b else "kein Bild in FeuerON (Brunnen neu)")
         f.columnconfigure(1, weight=1)
 
         u = ttk.Frame(self, padding=(10, 0, 10, 10))
@@ -520,8 +522,15 @@ class StammDialog(tk.Toplevel):
         alt = self.var_bild.get()
         pfad = filedialog.askopenfilename(parent=self, title="Bild des Löschbrunnens", filetypes=BILDTYPEN,
                                           initialdir=str(Path(alt).parent) if alt else None)
-        if pfad:
-            self.var_bild.set(str(Path(pfad)))
+        if not pfad:
+            return
+        b = self.b
+        if b and b.fid and b.bild_feueron is not False and not messagebox.askokcancel(
+                "Bild", ("In FeuerON ist für diesen Brunnen schon ein Bild hinterlegt."
+                         if b.bild_feueron else "Ob in FeuerON schon ein Bild hinterlegt ist, ist unbekannt.")
+                + "\nEin vorhandenes Bild wird beim Übertragen überschrieben.", parent=self):
+            return
+        self.var_bild.set(str(Path(pfad)))
 
     def _ok(self) -> None:
         w = {k: v.get().strip() for k, v in self.v.items()}

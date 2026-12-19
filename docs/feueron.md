@@ -50,7 +50,7 @@ Formular `ws-page-hydranten-Mangel.do`.
 
 ## Bilder und Dokumente (untersucht am 19.12.2026, Version 2026.22.1)
 
-- **Wasserentnahmestelle → Bild** (`ws-page-hydranten-StammBild.do`): genau ein Bild je Objekt. „Ändern“ → `input[type=file][name=formFile]` → Knopf „Hochladen“ (`input[type=submit][name=upload]`); damit ist das Bild gespeichert, „Speichern“ ist danach ausgegraut. Anzeige über `ws-prStamm-image-hydranten.do`. Getestet am 19.12.2026 mit LB-MSD-Test-01 (Testbild 320×240).
+- **Wasserentnahmestelle → Bild** (`ws-page-hydranten-StammBild.do`): genau ein Bild je Objekt. „Ändern“ → `input[type=file][name=formFile]` → Knopf „Hochladen“ (`input[type=submit][name=upload]`); damit ist das Bild gespeichert, „Speichern“ ist danach ausgegraut. Anzeige über `ws-prStamm-image-hydranten.do` (liefert das Bild des gerade geöffneten Objekts). Ohne Bild kommt ein immer gleiches Ersatzbild (PNG 320×240, 1585 Bytes, SHA-1 beginnt mit `1494f36b51a9`); daran erkennt das Programm „kein Bild“. Getestet am 19.12.2026 mit LB-MSD-Test-01 (Testbild 320×240).
 - **Sonstige → Dokumente** (`ws-page-hydranten-Dokumente.do`): beliebig viele Einträge; „Neuer Eintrag“ mit `filename` (Bezeichnung, max. 100 Zeichen), `theFile`, Checkbox „Freigegeben für Sondereinsatzmittelsuche“. Vom Programm nicht genutzt.
 - **Prüfung → Prüfdokument**: genau eine Datei je Prüfung (siehe oben).
 

@@ -44,6 +44,7 @@ class Brunnen:
     geaendert: bool = False             # Stammdaten lokal geändert
     pruefung: Pruefung = field(default_factory=Pruefung)
     bild: str = ""                      # Bilddatei, die als Stammdaten-„Bild“ hochgeladen werden soll
+    bild_feueron: bool | None = None    # hat der Brunnen in FeuerON schon ein Bild? None = unbekannt
 
     @property
     def offene(self) -> list[Mangel]:
@@ -62,6 +63,12 @@ class Brunnen:
         """Fortlaufend je Brunnen: höchste vorhandene Nummer + 1 (auch erledigte zählen)."""
         hoechste = max((int(m.nr) for m in self.maengel if m.nr.strip().isdigit()), default=0)
         return [str(hoechste + i) for i in range(1, anzahl + 1)]
+
+    def bild_text(self) -> str:
+        if self.fid is None:
+            return "kein Bild in FeuerON (Brunnen neu)"
+        return {True: "Bild in FeuerON vorhanden", False: "kein Bild in FeuerON",
+                None: "Bild in FeuerON unbekannt (neu laden)"}[self.bild_feueron]
 
     def lage(self) -> str:
         s = self.stamm
@@ -91,7 +98,8 @@ def _brunnen_aus(d: dict) -> Brunnen:
     return Brunnen(
         stamm=Stammdaten(**d["stamm"]), fid=d.get("fid"), kennung_feueron=d.get("kennung_feueron", ""),
         letzte_pruefung=d.get("letzte_pruefung", ""), maengel=[Mangel(**m) for m in d.get("maengel", [])],
-        geaendert=d.get("geaendert", False), pruefung=Pruefung(**p), bild=d.get("bild", ""))
+        geaendert=d.get("geaendert", False), pruefung=Pruefung(**p), bild=d.get("bild", ""),
+        bild_feueron=d.get("bild_feueron"))
 
 
 def lade(datei: Path) -> list[Brunnen]:
@@ -108,12 +116,14 @@ def speichere(datei: Path, brunnen: list[Brunnen]) -> None:
     tmp.replace(datei)
 
 
-def zusammenfuehren(lokal: list[Brunnen], geladen: list[tuple[str, Stammdaten, str, list[Mangel]]]) -> list[Brunnen]:
-    """Neu aus FeuerON geladene Daten; lokale Änderungen, offene Prüfungen und neue Brunnen bleiben erhalten."""
+def zusammenfuehren(lokal: list[Brunnen], geladen: list[tuple]) -> list[Brunnen]:
+    """Neu aus FeuerON geladene Daten (ID, Stammdaten, letzte Prüfung, Mängel, Bild vorhanden);
+    lokale Änderungen, offene Prüfungen und neue Brunnen bleiben erhalten."""
     alt = {b.fid: b for b in lokal if b.fid}
     res = []
-    for fid, stamm, letzte, maengel in geladen:
-        b = Brunnen(stamm=stamm, fid=fid, kennung_feueron=stamm.kennung, letzte_pruefung=letzte, maengel=maengel)
+    for fid, stamm, letzte, maengel, *rest in geladen:
+        b = Brunnen(stamm=stamm, fid=fid, kennung_feueron=stamm.kennung, letzte_pruefung=letzte, maengel=maengel,
+                    bild_feueron=rest[0] if rest else None)
         a = alt.get(fid)
         if a:
             if a.geaendert:

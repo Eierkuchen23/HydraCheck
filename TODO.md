@@ -4,10 +4,12 @@
 
 - [ ] **Versionsprüfung auf Knopfdruck**: Programm bekommt eine Versionsnummer; ein Knopf vergleicht sie mit dem neuesten GitHub-Release. Voraussetzung: Repo öffentlich (bei privatem Repo bräuchte jeder Nutzer einen Zugangsschlüssel).
 - [ ] **Fertige exe als GitHub-Release** statt im Repo (73 MB; GitHub warnt ab 50 MB, Limit 100 MB je Datei). Passt zur Versionsprüfung.
-- [ ] **Hinweis auf vorhandenes Stammdaten-Bild** bei Löschbrunnen: beim Laden nur abfragen, ob es ein Bild gibt (kein Herunterladen). Beim Wählen eines neuen Bildes Hinweis, dass das vorhandene überschrieben wird. Vorher klären, wie FeuerON „kein Bild“ darstellt.
+- [x] **Hinweis auf vorhandenes Stammdaten-Bild** bei Löschbrunnen (19.12.2026).
 - [ ] **Eigenes Benennungsschema für Brunnen**: Vorlage in den Einstellungen; voreingestellt ist das bisherige Schema `LB-<Kürzel>-<Straße>-NN`.
 - [ ] **exe signieren über die SignPath Foundation** (kostenlos, gewünscht). Voraussetzungen: Repo öffentlich, Open-Source-Lizenz (EUPL-1.2), exe automatisch auf GitHub bauen (GitHub Actions), Zwei-Faktor-Anmeldung für alle Mitarbeitenden bei GitHub und SignPath (nicht für Nutzer), Antrag bei SignPath. SmartScreen-Warnung verschwindet erst mit der Zeit.
 - [ ] **Präzisere Beschreibungen in den Einstellungen** (später).
+- [ ] **Hilfe-Fragezeichen**: kleines „?“ neben Feldern, das beim Überfahren mit der Maus eine längere Erklärung zeigt (Tooltip).
+- [ ] **Hinweis auf getestete FeuerON-Version** (z. B. im README und im Programm, etwa unter „Über“/Einstellungen): zuletzt geprüft mit FeuerON 2026.22.1 (19.12.2026).
 - [ ] **README aufhübschen**: Hinweis, dass das Programm per „Vibecoding“ mit Claude entstanden ist; Löschbrunnen-Teil ist nicht auf den Landkreis Celle beschränkt.
 
 ## Vor dem Öffentlichmachen des Repos

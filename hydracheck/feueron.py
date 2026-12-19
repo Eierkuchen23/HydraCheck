@@ -6,6 +6,7 @@ Aufbau der FeuerON-Masken: siehe docs/feueron.md.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shutil
@@ -27,6 +28,8 @@ TYPEN_BRUNNEN = [
 LEITUNGSARTEN = ["", "Druckwasserleitung", "Einspeiseleitung", "Saugwasserleitung"]
 DURCHMESSER = ["", "25", "50", "80", "100", "150", "200", "250", "300", "400", "500", "800", "1000"]
 ERLEDIGT = "Erledigt"
+# SHA-1 des Ersatzbildes, das FeuerON ohne Stammdaten-Bild liefert (PNG 320×240, 1585 Bytes; Stand 19.12.2026)
+BILD_PLATZHALTER = {"1494f36b51a9"}
 _KENNUNG = re.compile(r"\b(?:UH|ÜH|UeH|OH)-\d{3}-\d{3}\b")
 
 
@@ -438,8 +441,19 @@ class FeuerOn:
             wasserlieferung=m.group(0) if m else "", leitungsart=_ohne_i(w["leitungsart"]),
             durchmesser=_ohne_i(w["durchmesser"]))
 
-    def brunnen_laden(self) -> list[tuple[str, Stammdaten, str, list[Mangel]]]:
-        """Alle Löschbrunnen: (FeuerON-ID, Stammdaten, letzte Prüfung, alle Mängel)."""
+    def bild_vorhanden(self) -> bool | None:
+        """Hat das gerade geöffnete Objekt ein Stammdaten-Bild? None = nicht feststellbar.
+        Ohne Bild liefert FeuerON ein immer gleiches Ersatzbild (siehe BILD_PLATZHALTER)."""
+        try:
+            r = self.page.request.get(f"{BASIS}/ws-prStamm-image-hydranten.do")
+            if not r.ok or not (r.headers.get("content-type") or "").startswith("image/"):
+                return None
+            return hashlib.sha1(r.body()).hexdigest()[:12] not in BILD_PLATZHALTER
+        except Exception:  # noqa: BLE001
+            return None
+
+    def brunnen_laden(self) -> list[tuple[str, Stammdaten, str, list[Mangel], bool | None]]:
+        """Alle Löschbrunnen: (FeuerON-ID, Stammdaten, letzte Prüfung, alle Mängel, Bild vorhanden)."""
         res = []
         ids = self._brunnen_ids()
         self.log(f"{len(ids)} Löschbrunnen gefunden.")
@@ -450,6 +464,7 @@ class FeuerOn:
             if ART_BRUNNEN.lower() not in art.lower():
                 self.log(f"{kenn}: Art „{art}“ – übersprungen")
                 continue
+            bild = self.bild_vorhanden()
             self._seite("Wartung", "Prüfungen", "Prüfungen", kenn)
             daten = [z[0] for z in self._zeilen() if z and _datum_key(z[0]) != (0, 0, 0)]
             letzte = max(daten, key=_datum_key)[:10] if daten else ""
@@ -457,8 +472,9 @@ class FeuerOn:
             maengel = [Mangel(nr=z[0], status=z[1], datum=z[2][:10], text=z[3])
                        for z in self._zeilen() if len(z) >= 4]
             offen = sum(m.status != ERLEDIGT for m in maengel)
-            self.log(f"{kenn}: letzte Prüfung {letzte or '–'}, {offen} offene Mängel")
-            res.append((fid, stamm, letzte, maengel))
+            bild_text = {True: "Bild vorhanden", False: "kein Bild", None: "Bild unbekannt"}[bild]
+            self.log(f"{kenn}: letzte Prüfung {letzte or '–'}, {offen} offene Mängel, {bild_text}")
+            res.append((fid, stamm, letzte, maengel, bild))
         return res
 
     def speichere_stamm(self, s: Stammdaten, fid: str | None, kennung_alt: str, speichern: bool) -> str:
