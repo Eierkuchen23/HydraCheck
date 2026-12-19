@@ -1,5 +1,6 @@
-# Baut die fertige Linux-Datei. Start: von Hand (Actions → Build → Run workflow) oder durch ein Versions-Tag (v*).
-# Bei einem Tag wird die Datei zusätzlich an das GitHub-Release angehängt.
+# Baut die fertigen Programmdateien für Windows (exe) und Linux.
+# Start: von Hand (Actions → Build → Run workflow) – Dateien dann unter „Artifacts“ –
+# oder durch ein Versions-Tag (z. B. v0.9.0) – Dateien dann zusätzlich als GitHub-Release.
 name: Build
 
 on:
@@ -11,6 +12,26 @@ permissions:
   contents: write
 
 jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Abhängigkeiten
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Selbsttest
+        run: python -c "import hydracheck.app, hydracheck.zugang; print('ok')"
+      - name: Bauen
+        run: python -m PyInstaller --noconfirm --onefile --windowed --collect-all playwright --name HydraCheck main.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HydraCheck-windows
+          path: dist/HydraCheck.exe
+
   linux:
     # ältere Ubuntu-Version: die Datei läuft dann auch auf älteren Linux-Systemen (glibc)
     runs-on: ubuntu-22.04
@@ -35,10 +56,30 @@ jobs:
         with:
           name: HydraCheck-linux-x86_64
           path: HydraCheck-linux-x86_64.tar.gz
-      - name: An Release anhängen
-        if: startsWith(github.ref, 'refs/tags/v')
+
+  release:
+    # nur bei einem Versions-Tag, wenn beide Builds geklappt haben
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag passt zur Programmversion?
+        run: |
+          version=$(python3 -c "import re; print(re.search(r'__version__ = \"(.+?)\"', open('hydracheck/__init__.py', encoding='utf-8').read()).group(1))")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME passt nicht zu __version__ = $version (hydracheck/__init__.py)"
+            exit 1
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          path: dateien
+          merge-multiple: true
+      - name: Release anlegen und Dateien anhängen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "HydraCheck $GITHUB_REF_NAME" --notes ""
-          gh release upload "$GITHUB_REF_NAME" HydraCheck-linux-x86_64.tar.gz --clobber
+          ls -l dateien
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --title "HydraCheck $GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dateien/HydraCheck.exe dateien/HydraCheck-linux-x86_64.tar.gz --clobber

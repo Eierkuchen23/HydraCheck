@@ -87,6 +87,8 @@ Hinweis: FeuerON setzt „Funktionstüchtig“ selbst auf Ja, wenn eine bestande
 
 ## Starten und bauen
 
+**Fertiges Programm:** unter **Releases** `HydraCheck.exe` (Windows) bzw. `HydraCheck-linux-x86_64.tar.gz` (Linux) herunterladen. Keine Installation nötig; die exe startet direkt.
+
 Aus dem Quellcode (Python 3.12):
 
 ```powershell
@@ -102,6 +104,15 @@ pyinstaller --onefile --windowed --collect-all playwright --name HydraCheck main
 ```
 
 Die Datei liegt danach in `dist\HydraCheck.exe`.
+
+### Release erstellen
+
+Beide Dateien baut GitHub Actions (`.github/workflows/build.yml`). Für ein neues Release:
+
+1. Version in `hydracheck/__init__.py` (`__version__`) erhöhen und committen.
+2. Passendes Tag setzen und pushen, z. B. `git tag v0.9.0` und `git push origin v0.9.0`.
+
+Der Build legt dann das Release an und hängt exe und Linux-Datei an. Passt das Tag nicht zu `__version__`, bricht er ab. Ohne Tag (von Hand unter **Actions → Build → Run workflow**) liegen die Dateien nur unter „Artifacts“ des jeweiligen Laufs.
 
 ### Linux
 
@@ -129,7 +140,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Die Linux-Datei baut GitHub Actions (`.github/workflows/build.yml`): von Hand unter **Actions → Build → Run workflow** oder automatisch bei einem Versions-Tag `v…`, dann hängt sie auch am Release. Selbst bauen geht wie unter Windows mit PyInstaller; die Datei liegt dann in `dist/HydraCheck`.
+Selbst bauen geht wie unter Windows mit PyInstaller; die Datei liegt dann in `dist/HydraCheck`.
 
 ### Windows-Warnung beim ersten Start
 
