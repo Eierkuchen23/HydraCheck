@@ -17,6 +17,7 @@ Das Programm ist auf keine Ortsfeuerwehr voreingestellt; Name, Kürzel und Vorga
 - [Reiter „Löschbrunnen“](#reiter-löschbrunnen)
 - [Einstellungen](#einstellungen)
 - [Starten und bauen](#starten-und-bauen)
+- [Code signing policy](#code-signing-policy)
 - [Entstehung](#entstehung)
 - [Lizenz](#lizenz)
 
@@ -100,8 +101,11 @@ Als einzelne .exe:
 
 ```powershell
 pip install pyinstaller
-pyinstaller --onefile --windowed --collect-all playwright --name HydraCheck main.py
+python tools/versionsinfo.py
+pyinstaller --onefile --windowed --collect-all playwright --version-file build/versionsinfo.txt --name HydraCheck main.py
 ```
+
+`tools/versionsinfo.py` schreibt Produktname und Version (aus `hydracheck/__init__.py`) in die Dateieigenschaften der exe.
 
 Die Datei liegt danach in `dist\HydraCheck.exe`.
 
@@ -144,11 +148,24 @@ Selbst bauen geht wie unter Windows mit PyInstaller; die Datei liegt dann in `di
 
 ### Windows-Warnung beim ersten Start
 
-Die exe ist nicht digital signiert. Windows zeigt deshalb beim ersten Start „Der Computer wurde durch Windows geschützt“ (Microsoft Defender SmartScreen). Starten über **Weitere Informationen → Trotzdem ausführen**. Die Warnung erscheint nur, weil kein Signaturzertifikat verwendet wird; die exe lässt sich jederzeit selbst aus dem Quellcode bauen (siehe oben).
+Die exe ist nicht digital signiert. Windows zeigt deshalb beim ersten Start „Der Computer wurde durch Windows geschützt“ (Microsoft Defender SmartScreen). Starten über **Weitere Informationen → Trotzdem ausführen**. Die Warnung erscheint nur, weil kein Signaturzertifikat verwendet wird; die exe lässt sich jederzeit selbst aus dem Quellcode bauen (siehe oben). Eine Signierung ist geplant (siehe [Code signing policy](#code-signing-policy)).
 
 ### Noch nicht getestet
 
 - Hydranten: Speichern in FeuerON noch nicht mit einem echten Hydranten getestet (der gleiche Code ist am Testbrunnen erfolgreich gelaufen).
+
+## Code signing policy
+
+Die Programmdateien entstehen ausschließlich automatisch mit GitHub Actions aus dem Quellcode dieses Repositorys ([`.github/workflows/build.yml`](.github/workflows/build.yml)); Build-Skripte gehören zum Quellcode. Für die Windows-exe wird eine kostenlose Signierung über SignPath.io mit einem Zertifikat der SignPath Foundation beantragt. Bis zur Zusage ist die exe nicht signiert.
+
+Rollen:
+
+- Committer und Reviewer: [Eierkuchen23](https://github.com/Eierkuchen23)
+- Approver: [Eierkuchen23](https://github.com/Eierkuchen23)
+
+Änderungen von anderen (Pull Requests) werden vor der Übernahme geprüft. Jedes Release wird vor dem Signieren von Hand freigegeben. Alle Beteiligten nutzen Zwei-Faktor-Anmeldung.
+
+Datenschutz: This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. HydraCheck überträgt nur auf ausdrückliche Anforderung: Anmeldung und Übertragung an FeuerON im geöffneten Browserfenster sowie die Abfrage der neuesten Version bei GitHub über „Neue Version suchen…“.
 
 ## Entstehung
 

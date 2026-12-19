@@ -25,8 +25,16 @@ jobs:
           pip install -r requirements.txt pyinstaller
       - name: Selbsttest
         run: python -c "import hydracheck.app, hydracheck.zugang; print('ok')"
+      - name: Versionsangaben
+        run: python tools/versionsinfo.py
       - name: Bauen
-        run: python -m PyInstaller --noconfirm --onefile --windowed --collect-all playwright --name HydraCheck main.py
+        run: python -m PyInstaller --noconfirm --onefile --windowed --collect-all playwright --version-file build/versionsinfo.txt --name HydraCheck main.py
+      - name: Versionsangaben prüfen
+        shell: pwsh
+        run: |
+          $v = (Get-Item dist/HydraCheck.exe).VersionInfo
+          $v | Format-List ProductName, ProductVersion, FileVersion
+          if ($v.ProductName -ne "HydraCheck" -or -not $v.ProductVersion) { throw "Versionsangaben fehlen in der exe" }
       - uses: actions/upload-artifact@v7
         with:
           name: HydraCheck-windows
@@ -80,6 +88,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -l dateien
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
-            gh release create "$GITHUB_REF_NAME" --title "HydraCheck $GITHUB_REF_NAME" --generate-notes
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Hinweis auf die Code signing policy (verlangt von SignPath) + automatisch erzeugte Änderungsliste
+            aenderungen=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$GITHUB_REF_NAME" --jq .body)
+            printf '%s\n\n%s\n' \
+              "Code signing policy: https://github.com/$GITHUB_REPOSITORY#code-signing-policy" \
+              "$aenderungen" > notizen.md
+            gh release create "$GITHUB_REF_NAME" --title "HydraCheck $GITHUB_REF_NAME" --notes-file notizen.md
+          fi
           gh release upload "$GITHUB_REF_NAME" dateien/HydraCheck.exe dateien/HydraCheck-linux-x86_64.tar.gz --clobber
