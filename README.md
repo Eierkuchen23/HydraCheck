@@ -70,6 +70,10 @@ pyinstaller --onefile --windowed --collect-all playwright --name HydraCheck main
 
 Die Datei liegt danach in `dist\HydraCheck.exe`.
 
+### Windows-Warnung beim ersten Start
+
+Die exe ist nicht digital signiert. Windows zeigt deshalb beim ersten Start „Der Computer wurde durch Windows geschützt“ (Microsoft Defender SmartScreen). Starten über **Weitere Informationen → Trotzdem ausführen**. Die Warnung erscheint nur, weil kein gekauftes Signaturzertifikat verwendet wird; die exe lässt sich jederzeit selbst aus dem Quellcode bauen (siehe oben).
+
 ## Offen
 
 - Hydranten: Speichern in FeuerON noch nicht mit einem echten Hydranten getestet (der gleiche Code ist am Testbrunnen erfolgreich gelaufen).
