@@ -16,7 +16,7 @@
 
 - [ ] **Lizenz EUPL-1.2** (entschieden 19.12.2026): Lizenztext als `LICENSE` ins Repo, Hinweis im README. OSI-anerkannt, Voraussetzung für SignPath.
 
-- [ ] Repo-Inhalt und Git-Historie auf personenbezogene Daten und interne Angaben prüfen (z. B. Namen, Hydrantenlisten in `docs/feueron.md`).
+- [x] Repo-Inhalt und Git-Historie auf personenbezogene Daten und interne Angaben geprüft und bereinigt (19.12.2026): Ortsangaben neutralisiert, Commit-E-Mail auf GitHub-noreply umgeschrieben.
 
 ## Offen / ungetestet
 

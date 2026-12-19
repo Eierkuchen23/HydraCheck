@@ -8,7 +8,7 @@ Untersucht am 07. und 17.12.2026 im Browser, ohne etwas zu speichern.
    Formular (18.12.2026): Organisation als jqxDropDownList `#selectedOrganisationIndex` über verstecktem `select[name=selectedOrganisationIndex]` (632 Einträge, z. B. „Celle, Stadt“, Wert = Index); Auswahl per `jQuery('#selectedOrganisationIndex').jqxDropDownList('selectIndex', i)`. Danach `input[name=zmsLoginName]`, `input[name=zmsLoginPassword]`, Knopf `#loginButton`. Die Liste für die Einstellungen steht in `hydracheck/organisationen.py`.
 2. Technik: `/feueron/modul-switch.do?modul=ws`, Reiter **Wasserentnahmestellen**
 3. Baum links: Löschwasserbrunnen / Überflurhydrant (`01_ÜH DN 25`) / Unterflurhydrant (`03_UH DN 80`, `04_UH DN 100`). Ein Klick auf einen Typ listet die Hydranten als Links:
-   `UH-123-045, Hauptstraße, Musterdorf` → `/feueron/ws-equipmselect.do?id=100003`
+   `UH-123-045, Hauptstraße, Musterdorf` → `/feueron/ws-equipmselect.do?id=<FeuerON-ID>`
 4. Hydrant öffnen → Stammdaten (`ws-page-hydranten-Stamm.do?id=…`); Feld „Funktionstüchtig“ (Checkbox).
 5. Reiter **Wartung** → Unterreiter Prüfungen | Intervalle | Mängel | Ersatzteile | Prüfwerte.
 
@@ -54,17 +54,11 @@ Formular `ws-page-hydranten-Mangel.do`.
 - **Sonstige → Dokumente** (`ws-page-hydranten-Dokumente.do`): beliebig viele Einträge; „Neuer Eintrag“ mit `filename` (Bezeichnung, max. 100 Zeichen), `theFile`, Checkbox „Freigegeben für Sondereinsatzmittelsuche“. Vom Programm nicht genutzt.
 - **Prüfung → Prüfdokument**: genau eine Datei je Prüfung (siehe oben).
 
-## Abgleich Karten ↔ FeuerON (Protokolle 2026)
-
-Von 39 Karten sind 8 Hydranten in FeuerON (OF Musterdorf) nicht vorhanden:
-(Liste entfernt.)
-
 ## Löschwasserbrunnen (untersucht am 18.12.2026, nur gelesen)
 
 Brunnen nutzen **dieselben Masken** wie Hydranten (`ws-page-hydranten-*.do`), auch dieselben Prüf-Intervalle (`2307` Allgemeine, `1993` Jährliche Überprüfung) und dieselben Mängel-Status.
 
-Baum: Löschwasserbrunnen → „Groß (über 1600 Liter) für Saugbetrieb“ (`ID_6`). OF Musterdorf hat dort 2 Brunnen:
-`1` (id 100001) und `Einsatzbrunnen` (id 100002), beide ohne Prüfungen, Mängel und Prüfwerte.
+Baum: Löschwasserbrunnen → Typ, z. B. „Groß (über 1600 Liter) für Saugbetrieb“ (`ID_6`).
 Der Linktext ist `Identifikation, Straße Hausnr, Ort`.
 
 ### Stammdaten (`ws-page-hydranten-Stamm.do`, „Ändern“ bzw. „Neue Wasserentnahmestelle“ → `?id=-1`)
@@ -92,7 +86,7 @@ Nach dem Neuladen stehen leere Koordinaten als `0.0` im Formular.
 ### Mängel (`ws-page-hydranten-Mangel.do`)
 
 `mangelNr` max. 10, `mangel` max. 80, `meldendePerson` max. 100 (vorbelegt mit Kontoname). Liste zeigt Nummer, Status, Datum, Mangel.
-Nummernschema unbekannt: In OF Musterdorf wurde noch kein Mangel an einem Brunnen gefunden.
+Ein festes Nummernschema gibt FeuerON nicht vor; das Programm nummeriert je Objekt fortlaufend (1, 2, 3 …).
 
 ### Prüfwerte (`ws-page-hydranten-Werte.do`)
 
