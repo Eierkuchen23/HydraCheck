@@ -115,7 +115,7 @@ Die exe ist nicht digital signiert. Windows zeigt deshalb beim ersten Start „D
 
 HydraCheck ist per „Vibecoding“ entstanden: Der Code wurde im Gespräch mit der KI Claude (Anthropic) geschrieben, die Anforderungen und Tests kamen aus der Praxis einer Ortsfeuerwehr. Fehler sind deshalb nicht ausgeschlossen – Rückmeldungen und Verbesserungen sind willkommen.
 
-HydraCheck ist ein privates Projekt und steht in keiner Verbindung zu Dräger (FeuerON) oder CUN.
+HydraCheck ist eine unabhängige Open-Source-Entwicklung und steht in keiner offiziellen Verbindung zur Dräger Safety AG & Co. KGaA (Hersteller von Drägerware.ZMS/FeuerON), zum Land Niedersachsen (FeuerON ist dort als Landeslösung eingeführt) oder zum Netzbetreiber CUN. Genannte Produkt- und Firmennamen gehören ihren jeweiligen Inhabern.
 
 ## Lizenz
 

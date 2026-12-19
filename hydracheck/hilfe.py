@@ -26,7 +26,8 @@ def ueber_text() -> str:
             "Ändert Dräger die Oberfläche von FeuerON, kann die Übertragung scheitern – "
             "dann zuerst „Nur testen“ verwenden.\n\n"
             "Lizenz: EUPL-1.2 – ohne Gewährleistung.\n"
-            "Kein Produkt von Dräger (FeuerON) oder CUN.")
+            "Unabhängige Open-Source-Entwicklung, ohne offizielle Verbindung zur Dräger Safety AG & Co. KGaA "
+            "(Hersteller von FeuerON), zum Land Niedersachsen oder zum Netzbetreiber CUN.")
 
 
 NUR_TESTEN = ("Das Programm füllt alle Formulare in FeuerON aus, bricht dann aber ab, ohne etwas zu speichern. "
