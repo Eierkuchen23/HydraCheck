@@ -653,7 +653,7 @@ class EinstellungenDialog(tk.Toplevel):
             "Freiwillig. Gespeichert wird verschlüsselt in der Windows-Anmeldeinformationsverwaltung, nur für "
             "dieses Windows-Konto – nicht in einer Datei des Programms.\n"
             "Ohne gespeicherte Zugangsdaten, oder wenn die automatische Anmeldung nicht klappt, meldest du dich "
-            "wie bisher selbst im Edge-Fenster an.")).grid(row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
+            "wie bisher selbst im Browserfenster an.")).grid(row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
         self._zugang_status()
 
     def _zugang_status(self) -> None:
@@ -735,7 +735,7 @@ class FeuerOnDialog(tk.Toplevel):
         super().__init__(app)
         self.app, self.datum, self.ziel = app, datum, ziel
         self.title("Nach FeuerON übertragen")
-        self.geometry("720x520")
+        self.geometry("720x560")
         self.transient(app)
         self.q: queue.Queue = queue.Queue()
         self.laeuft = False
@@ -770,6 +770,11 @@ class FeuerOnDialog(tk.Toplevel):
         if ohne:
             info += f" · {len(ohne)} ohne Hydrantennummer in der Bemerkung (ausgelassen)"
         ttk.Label(f, text=info).grid(row=4, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        ttk.Label(self, text="Wichtig: Während des Übertragens nicht im Browserfenster klicken oder scrollen – "
+                             "das Programm bedient FeuerON selbst.", foreground="#b00000",
+                  font=("Segoe UI", 9, "bold"), wraplength=680, justify="left").pack(anchor="w", padx=8,
+                                                                                     pady=(0, 6))
+        self._ergebnis = None
 
         self.txt = tk.Text(self, height=18, state="disabled", wrap="word")
         self.txt.pack(fill="both", expand=True, padx=8)
@@ -853,6 +858,7 @@ class FeuerOnDialog(tk.Toplevel):
                     fehler += 1
                 log(f"{e.kennung} ({h.strasse}): {text}")
                 zeilen.append(f"{self.datum};{e.kennung};{h.datei.name};{'Test' if test else 'gespeichert'};{text}")
+            self.q.put(("ergebnis", (ok, fehler, test)))
         except Exception as ex:  # noqa: BLE001
             log(f"Abbruch: {ex}")
         finally:
@@ -865,14 +871,33 @@ class FeuerOnDialog(tk.Toplevel):
                     pass
             self.q.put(("ende", f"Fertig: {ok} erfolgreich, {fehler} Fehler."))
 
+    def _meldung(self) -> None:
+        erg, self._ergebnis = self._ergebnis, None
+        if erg is None:
+            messagebox.showerror("Abgebrochen", "Übertragung abgebrochen – Details im Protokoll.", parent=self)
+            return
+        ok, fehler, test = erg
+        if fehler:
+            messagebox.showwarning("Fertig mit Fehlern",
+                                   f"{ok} erfolgreich, {fehler} Fehler – Details im Protokoll.", parent=self)
+        elif test:
+            messagebox.showinfo("Test erfolgreich", f"Test erfolgreich ({ok} Hydrant(en)) – nichts gespeichert.",
+                                parent=self)
+        else:
+            messagebox.showinfo("Fertig", f"Fertig – {ok} Prüfung(en) in FeuerON übertragen.", parent=self)
+
     def _abholen(self) -> None:
         try:
             while True:
                 art, text = self.q.get_nowait()
+                if art == "ergebnis":
+                    self._ergebnis = text
+                    continue
                 self._log(text)
                 if art == "ende":
                     self.laeuft = False
                     self.btn.state(["!disabled"])
+                    self._meldung()
                     return
         except queue.Empty:
             pass

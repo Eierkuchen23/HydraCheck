@@ -614,7 +614,7 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
             ttk.Label(f, text="Lädt alle Löschbrunnen mit Stammdaten, letzter Prüfung und Mängeln. "
                               "Lokale Prüfungen und neue Brunnen bleiben erhalten.").pack(anchor="w")
         vorgang = "Ladens" if modus == "laden" else "Übertragens"
-        ttk.Label(self, text=f"Wichtig: Während des {vorgang} nicht im Edge-Fenster klicken oder scrollen – "
+        ttk.Label(self, text=f"Wichtig: Während des {vorgang} nicht im Browserfenster klicken oder scrollen – "
                              "das Programm bedient FeuerON selbst.", foreground="#b00000",
                   font=("Segoe UI", 9, "bold"), wraplength=560, justify="left").pack(anchor="w", padx=8,
                                                                                      pady=(0, 6))
