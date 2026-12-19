@@ -2,7 +2,7 @@
 
 ## Geplant
 
-- [ ] **Versionsprüfung auf Knopfdruck**: Programm bekommt eine Versionsnummer; ein Knopf vergleicht sie mit dem neuesten GitHub-Release. Voraussetzung: Repo öffentlich (bei privatem Repo bräuchte jeder Nutzer einen Zugangsschlüssel).
+- [x] **Versionsprüfung auf Knopfdruck** (19.12.2026): Menü „Neue Version suchen…“ vergleicht mit dem neuesten GitHub-Release und bietet die Download-Seite an.
 - [x] **Fertige exe als GitHub-Release** (19.12.2026): GitHub Actions baut exe und Linux-Datei; ein Versions-Tag `v…` legt das Release an.
 - [x] **Hinweis auf vorhandenes Stammdaten-Bild** bei Löschbrunnen (19.12.2026).
 - [x] **Eigenes Benennungsschema für Brunnen** (19.12.2026): Vorlage in den Einstellungen, Standard `LB-{Kürzel}-{Straße}-{Nr}`.

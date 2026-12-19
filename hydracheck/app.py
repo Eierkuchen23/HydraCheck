@@ -9,12 +9,13 @@ import re
 import queue
 import shutil
 import threading
+import webbrowser
 import tkinter as tk
 from datetime import date
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from . import feueron, zugang
+from . import feueron, update, zugang
 from . import brunnen as bm
 from . import __version__, hilfe
 from .hilfe import beschriftung
@@ -109,7 +110,9 @@ class App(tk.Tk):
 
         menue = tk.Menu(self)
         menue.add_command(label="Einstellungen…", command=self.einstellungen)
+        menue.add_command(label="Neue Version suchen…", command=self.version_pruefen)
         menue.add_command(label="Über…", command=self.ueber)
+        self._menue = menue
         self.config(menu=menue)
         self._baue_oberflaeche()
         if not self.einst.get("eingerichtet"):
@@ -120,6 +123,42 @@ class App(tk.Tk):
 
     def ueber(self) -> None:
         messagebox.showinfo("Über HydraCheck", hilfe.ueber_text(), parent=self)
+
+    def version_pruefen(self) -> None:
+        """Fragt GitHub im Hintergrund nach dem neuesten Release (nur auf Knopfdruck)."""
+        eintrag = "Neue Version suchen…"
+        self._menue.entryconfig(eintrag, state="disabled")
+        self.config(cursor="watch")
+        ergebnis: queue.Queue = queue.Queue()
+
+        def arbeit() -> None:
+            try:
+                ergebnis.put(update.pruefen())
+            except update.UpdateFehler as ex:
+                ergebnis.put(ex)
+
+        def abholen() -> None:
+            try:
+                r = ergebnis.get_nowait()
+            except queue.Empty:
+                self.after(200, abholen)
+                return
+            self.config(cursor="")
+            self._menue.entryconfig(eintrag, state="normal")
+            if isinstance(r, update.UpdateFehler):
+                messagebox.showwarning("Neue Version suchen", str(r), parent=self)
+            elif r.neuer:
+                if messagebox.askyesno("Neue Version verfügbar",
+                                       f"HydraCheck {r.neueste} ist verfügbar (installiert: {r.aktuell}).\n\n"
+                                       "Download-Seite auf GitHub öffnen?", parent=self):
+                    webbrowser.open(r.seite)
+            else:
+                messagebox.showinfo("Neue Version suchen",
+                                    f"HydraCheck {r.aktuell} ist aktuell (neuestes Release: {r.neueste}).",
+                                    parent=self)
+
+        threading.Thread(target=arbeit, daemon=True).start()
+        self.after(200, abholen)
 
     # ---------- Aufbau ----------
     def _baue_oberflaeche(self) -> None:
