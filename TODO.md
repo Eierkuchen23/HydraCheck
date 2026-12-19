@@ -8,9 +8,9 @@
 - [x] **Eigenes Benennungsschema für Brunnen** (19.12.2026): Vorlage in den Einstellungen, Standard `LB-{Kürzel}-{Straße}-{Nr}`.
 - [ ] **exe signieren über die SignPath Foundation** (kostenlos, gewünscht). Voraussetzungen: Repo öffentlich, Open-Source-Lizenz (EUPL-1.2), exe automatisch auf GitHub bauen (GitHub Actions), Zwei-Faktor-Anmeldung für alle Mitarbeitenden bei GitHub und SignPath (nicht für Nutzer), Antrag bei SignPath. SmartScreen-Warnung verschwindet erst mit der Zeit.
 - [ ] **Präzisere Beschreibungen in den Einstellungen** (später).
-- [ ] **Hilfe-Fragezeichen**: kleines „?“ neben Feldern, das beim Überfahren mit der Maus eine längere Erklärung zeigt (Tooltip).
-- [ ] **Hinweis auf getestete FeuerON-Version** im Programm (etwa unter „Über“/Einstellungen): zuletzt geprüft mit FeuerON 2026.22.1 (19.12.2026). Im README erledigt.
-- [ ] **Fehlende Hydranten erfassen**: Hydranten, für die es keine CUN-Prüfkarte gibt, im Programm aufnehmen (z. B. Lage, Durchmesser, Mängel) und die Daten auf den USB-Stick schreiben.
+- [x] **Hilfe-Fragezeichen** (19.12.2026): „?“ neben Feldern im Hauptfenster, in den Einstellungen, den Übertragungsfenstern und „Neuer Brunnen“; Erklärung beim Überfahren mit der Maus oder Klick.
+- [x] **Hinweis auf getestete FeuerON-Version** (19.12.2026): Menü „Über…“, Fenstertitel mit Programmversion (0.9.0), Hinweis im Protokoll der Übertragungsfenster, README. Werte in `hydracheck/__init__.py`; nach jedem erfolgreichen Test mit neuer FeuerON-Version dort aktualisieren.
+- [x] **Fehlende Hydranten erfassen** (19.12.2026): Knopf „Fehlende Hydranten…“ im Hydranten-Reiter; Lage, Art, Nennweite, Hinweisschild, Mängel, Fotos; Excel-Liste für CUN mit kopierten Fotos.
 - [x] **README aufhübschen** (19.12.2026): Hinweis, dass das Programm per „Vibecoding“ mit Claude entstanden ist; Löschbrunnen-Teil ist nicht auf den Landkreis Celle beschränkt.
 
 ## Vor dem Öffentlichmachen des Repos

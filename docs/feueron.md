@@ -1,6 +1,6 @@
 # FeuerON – Hydranten-Prüfung (Analyse, Version 2026.21.4)
 
-Untersucht am 07. und 17.12.2026 im Browser, ohne etwas zu speichern.
+Untersucht ab 07.12.2026 im Browser. Gespeichert wurde nur an einem eigens angelegten Testbrunnen (siehe unten).
 
 ## Navigation
 

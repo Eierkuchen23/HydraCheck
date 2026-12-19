@@ -1,0 +1,101 @@
+"""Hilfe-Fragezeichen: kleines „?“ neben einer Beschriftung, zeigt beim Überfahren eine Erklärung (Tooltip)."""
+from __future__ import annotations
+
+import tkinter as tk
+from tkinter import ttk
+
+from . import FEUERON_GETESTET, FEUERON_GETESTET_AM, __version__
+
+VERZOEGERUNG_MS = 300
+BREITE_PX = 380
+
+# Texte, die in mehreren Fenstern vorkommen
+INTERVALL = ("Prüfintervall, unter dem die Prüfung in FeuerON eingetragen wird. "
+             "Die Auswahl wird für das nächste Mal gespeichert.")
+PRUEFER = ("Name im Feld „Prüfer“ der Prüfung in FeuerON (höchstens 25 Zeichen). "
+           "Leer lassen = Name des angemeldeten FeuerON-Kontos.")
+UHRZEIT = ("FeuerON verlangt zu jeder Prüfung eine Uhrzeit (HH:MM). "
+           "Sie gilt für alle Prüfungen dieser Übertragung.")
+VERSIONSHINWEIS = (f"Getestet mit FeuerON {FEUERON_GETESTET} (Stand {FEUERON_GETESTET_AM}). Zeigt FeuerON eine "
+                   "neuere Version, vorher mit „Nur testen“ prüfen.")
+
+
+def ueber_text() -> str:
+    return (f"HydraCheck\nVersion {__version__}\n\n"
+            f"Getestet mit FeuerON {FEUERON_GETESTET} (Stand {FEUERON_GETESTET_AM}).\n"
+            "Ändert Dräger die Oberfläche von FeuerON, kann die Übertragung scheitern – "
+            "dann zuerst „Nur testen“ verwenden.\n\n"
+            "Lizenz: EUPL-1.2 – ohne Gewährleistung.\n"
+            "Kein Produkt von Dräger (FeuerON) oder CUN.")
+
+
+NUR_TESTEN = ("Das Programm füllt alle Formulare in FeuerON aus, bricht dann aber ab, ohne etwas zu speichern. "
+              "Gut, um vor einem echten Lauf zu sehen, ob alles passt.")
+
+
+class Tooltip:
+    """Zeigt `text` in einem kleinen Fenster, solange die Maus über `widget` ist (Klick zeigt ihn sofort)."""
+
+    def __init__(self, widget: tk.Widget, text: str) -> None:
+        self.widget, self.text = widget, text
+        self.fenster: tk.Toplevel | None = None
+        self._job: str | None = None
+        widget.bind("<Enter>", self._planen, add="+")
+        widget.bind("<Leave>", self._verbergen, add="+")
+        widget.bind("<Button-1>", self._zeigen, add="+")
+        widget.bind("<Destroy>", self._verbergen, add="+")
+
+    def _planen(self, _e=None) -> None:
+        self._abbrechen()
+        self._job = self.widget.after(VERZOEGERUNG_MS, self._zeigen)
+
+    def _abbrechen(self) -> None:
+        if self._job:
+            try:
+                self.widget.after_cancel(self._job)
+            except tk.TclError:
+                pass
+            self._job = None
+
+    def _zeigen(self, _e=None) -> None:
+        self._abbrechen()
+        if self.fenster or not self.widget.winfo_exists():
+            return
+        self.fenster = tw = tk.Toplevel(self.widget)
+        tw.wm_overrideredirect(True)
+        tw.attributes("-topmost", True)
+        tk.Label(tw, text=self.text, justify="left", wraplength=BREITE_PX, background="#ffffe0",
+                 relief="solid", borderwidth=1, padx=6, pady=4, font=("Segoe UI", 9)).pack()
+        tw.update_idletasks()
+        x = self.widget.winfo_rootx() + self.widget.winfo_width() + 4
+        y = self.widget.winfo_rooty() + self.widget.winfo_height() + 2
+        # am rechten/unteren Bildschirmrand nach innen schieben
+        x = min(x, self.widget.winfo_screenwidth() - tw.winfo_reqwidth() - 4)
+        y = min(y, self.widget.winfo_screenheight() - tw.winfo_reqheight() - 4)
+        tw.wm_geometry(f"+{max(x, 0)}+{max(y, 0)}")
+
+    def _verbergen(self, _e=None) -> None:
+        self._abbrechen()
+        if self.fenster:
+            try:
+                self.fenster.destroy()
+            except tk.TclError:
+                pass
+            self.fenster = None
+
+
+def fragezeichen(parent: tk.Widget, text: str) -> ttk.Label:
+    """Ein „?“-Label mit Tooltip."""
+    lbl = ttk.Label(parent, text="?", foreground="#1a5fb4", font=("Segoe UI", 9, "bold"), cursor="question_arrow")
+    lbl.tooltip = Tooltip(lbl, text)  # Referenz halten
+    return lbl
+
+
+def beschriftung(parent: tk.Widget, text: str, hilfe: str = "") -> tk.Widget:
+    """Beschriftung eines Felds, mit „?“ dahinter, wenn `hilfe` gesetzt ist. Wird wie ein Label platziert."""
+    if not hilfe:
+        return ttk.Label(parent, text=text)
+    f = ttk.Frame(parent)
+    ttk.Label(f, text=text).pack(side="left")
+    fragezeichen(f, hilfe).pack(side="left", padx=(3, 0))
+    return f

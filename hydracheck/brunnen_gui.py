@@ -11,8 +11,9 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from . import brunnen as bm
-from . import feueron, zugang
+from . import feueron, hilfe, zugang
 from .feueron import Stammdaten
+from .hilfe import beschriftung
 
 BILDTYPEN = [("Bilder", "*.jpg *.jpeg *.png *.gif *.bmp"), ("Alle Dateien", "*.*")]
 PE5 = ("Eingangsdruck bei 5 bar Ausgangsdruck", "PE5")
@@ -90,7 +91,9 @@ class BrunnenTab(ttk.Frame):
                 rb.grid(row=zeile, column=sp, sticky="w", padx=(8, 0))
                 self.wid.append(rb)
         n = len(bm.PRUEFPUNKTE)
-        ttk.Label(pp, text="Liefert Wasser:").grid(row=n, column=0, sticky="w", pady=(4, 0))
+        beschriftung(pp, "Liefert Wasser:", "„sehr schlecht“ oder „Nein“ ergänzt einen neuen Mangel und macht "
+                                            "„Prüfung bestanden“ (bei „automatisch“) zu Nein.").grid(row=n, column=0,
+                                                                                            sticky="w", pady=(4, 0))
         self.var_wasser = tk.StringVar(value="ja")
         for sp, (text, wert) in enumerate([("Ja", "ja"), ("sehr schlecht", "schlecht"), ("Nein", "nein")], start=1):
             rb = ttk.Radiobutton(pp, text=text, value=wert, variable=self.var_wasser, command=self._geaendert)
@@ -99,7 +102,10 @@ class BrunnenTab(ttk.Frame):
         self.var_d5, self.var_d8 = tk.StringVar(), tk.StringVar()
         for i, (text, var) in enumerate([("Eingangsdruck bei 5 bar:", self.var_d5),
                                          ("Eingangsdruck bei 8 bar:", self.var_d8)], start=n + 1):
-            ttk.Label(pp, text=text).grid(row=i, column=0, sticky="w", pady=(4, 0))
+            beschriftung(pp, text, "Am Pumpeneingang abgelesener Druck, während die Pumpe 5 bzw. 8 bar "
+                                   "Ausgangsdruck liefert – beim Saugen meist negativ, z. B. -0,4. Wird in FeuerON "
+                                   "als Prüfwert PE5 bzw. PE8 gespeichert. Leer = nicht gemessen."
+                         ).grid(row=i, column=0, sticky="w", pady=(4, 0))
             e = ttk.Entry(pp, textvariable=var, width=8)
             e.grid(row=i, column=1, sticky="w", padx=(8, 0), pady=(4, 0))
             ttk.Label(pp, text="bar Ausgangsdruck  (Wert in bar, z. B. -0,4)", foreground="#555").grid(
@@ -117,7 +123,10 @@ class BrunnenTab(ttk.Frame):
             self.lst_m.column(sp, width=breite, anchor="w")
         kn = ttk.Frame(bm_rahmen)
         kn.pack(side="bottom", fill="x", pady=(4, 0))
-        ttk.Label(kn, text="Markierte Mängel:").pack(side="left")
+        beschriftung(kn, "Markierte Mängel:",
+                     "„Bestätigen“: Mangel besteht weiter; beim Übertragen kommt der Vermerk „bestätigt bei "
+                     "Prüfung am …“ in die Bemerkung. „Erledigt“: Status in FeuerON wird „Erledigt“. "
+                     "Mehrere Mängel lassen sich mit Strg oder Umschalt markieren.").pack(side="left")
         for text, aktion in [("Bestätigen", bm.BESTAETIGT), ("Erledigt", bm.ERLEDIGEN), ("Keine Änderung", None)]:
             b = ttk.Button(kn, text=text, command=lambda a=aktion: self._mangel_aktion(a))
             b.pack(side="left", padx=(6, 0))
@@ -140,7 +149,10 @@ class BrunnenTab(ttk.Frame):
 
         ok = ttk.Frame(r)
         ok.pack(fill="x", pady=(6, 0))
-        ttk.Label(ok, text="Prüfung bestanden:").pack(side="left")
+        beschriftung(ok, "Prüfung bestanden:",
+                     "„automatisch“: Ja, außer der Brunnen liefert kein oder nur sehr schlecht Wasser – andere "
+                     "Mängel allein machen ihn nicht unbrauchbar. Von Hand änderbar. Bei bestandener Prüfung setzt "
+                     "FeuerON „Funktionstüchtig“ selbst auf Ja.").pack(side="left")
         self.var_ok = tk.StringVar(value="auto")
         for text, wert in [("automatisch", "auto"), ("Ja", "ja"), ("Nein", "nein")]:
             rb = ttk.Radiobutton(ok, text=text, value=wert, variable=self.var_ok, command=self._geaendert)
@@ -433,9 +445,9 @@ class StammDialog(tk.Toplevel):
         f.pack(fill="both", expand=True)
         z = 0
 
-        def zeile(text, widget, hinweis=""):
+        def zeile(text, widget, hinweis="", tipp=""):
             nonlocal z
-            ttk.Label(f, text=text).grid(row=z, column=0, sticky="w", pady=2)
+            beschriftung(f, text, tipp).grid(row=z, column=0, sticky="w", pady=2)
             widget.grid(row=z, column=1, sticky="we", pady=2)
             if hinweis:
                 ttk.Label(f, text=hinweis, foreground="#555").grid(row=z, column=2, sticky="w", padx=(6, 0))
@@ -450,7 +462,10 @@ class StammDialog(tk.Toplevel):
         ttk.Entry(kf, textvariable=self.v["kennung"], width=36).pack(side="left")
         ttk.Button(kf, text="Vorschlag", command=self._vorschlag).pack(side="left", padx=(4, 0))
         zeile("Identifikation:", kf, f"Schema {e.get('schema_brunnen') or bm.SCHEMA_STANDARD}, "
-                                    f"max. {feueron.MAX_KENNUNG} Zeichen")
+                                    f"max. {feueron.MAX_KENNUNG} Zeichen",
+              f"Kennung des Brunnens in FeuerON (höchstens {feueron.MAX_KENNUNG} Zeichen). „Vorschlag“ bildet sie "
+              "nach dem Schema aus den Einstellungen mit der nächsten freien Nummer; Straße und Hausnummer vorher "
+              "eintragen. Das Schema lässt sich unter „Einstellungen…“ ändern.")
         self.lbl_laenge = ttk.Label(f, text="", foreground="#555")
         self.lbl_laenge.grid(row=z, column=1, sticky="w")
         z += 1
@@ -461,7 +476,11 @@ class StammDialog(tk.Toplevel):
         lf = ttk.Frame(f)
         ttk.Entry(lf, textvariable=self.var_link, width=36).pack(side="left", fill="x", expand=True)
         ttk.Button(lf, text="Übernehmen", command=self._link).pack(side="left", padx=(4, 0))
-        zeile("Google-Maps-Link:", lf, "langen Link aus der Adresszeile einfügen")
+        zeile("Google-Maps-Link:", lf, "langen Link aus der Adresszeile einfügen",
+              "Brunnen in Google Maps anklicken, den langen Link aus der Adresszeile des Browsers kopieren und hier "
+              "einfügen; „Übernehmen“ trägt Breiten- und Längengrad ein. Kurzlinks (maps.app.goo.gl) enthalten "
+              "keine Koordinaten. Alternativ in Google Maps rechtsklicken und die Koordinaten „Breite, Länge“ "
+              "einfügen.")
         zeile("Breitengrad:", ttk.Entry(f, textvariable=self.v["lat"], width=14), "z. B. 52.123456")
         zeile("Längengrad:", ttk.Entry(f, textvariable=self.v["lon"], width=14), "z. B. 10.123456")
         self.txt_lage = tk.Text(f, height=3, width=44, wrap="word")
@@ -472,14 +491,17 @@ class StammDialog(tk.Toplevel):
                                            state="readonly", width=22))
         zeile("Leitungsdurchmesser:", ttk.Combobox(f, textvariable=self.v["durchmesser"],
                                                    values=feueron.DURCHMESSER, state="readonly", width=8))
-        zeile("Funktionstüchtig:", ttk.Checkbutton(f, variable=self.var_funktion))
+        zeile("Funktionstüchtig:", ttk.Checkbutton(f, variable=self.var_funktion), "",
+              "Stammdaten-Feld in FeuerON. Wird eine bestandene Prüfung eingetragen, setzt FeuerON es selbst auf Ja.")
         self.var_bild = tk.StringVar(value=b.bild if b else "")
         bf = ttk.Frame(f)
         ttk.Entry(bf, textvariable=self.var_bild, width=36, state="readonly").pack(side="left", fill="x",
                                                                                 expand=True)
         ttk.Button(bf, text="Wählen…", command=self._bild_waehlen).pack(side="left", padx=(4, 0))
         ttk.Button(bf, text="Entfernen", command=lambda: self.var_bild.set("")).pack(side="left", padx=(4, 0))
-        zeile("Bild:", bf, b.bild_text() if b else "kein Bild in FeuerON (Brunnen neu)")
+        zeile("Bild:", bf, b.bild_text() if b else "kein Bild in FeuerON (Brunnen neu)",
+              "Foto des Brunnens. Wird erst mit „Nach FeuerON übertragen“ als Stammdaten-„Bild“ hochgeladen. "
+              "FeuerON speichert nur ein Bild je Brunnen – ein vorhandenes wird ersetzt.")
         f.columnconfigure(1, weight=1)
 
         u = ttk.Frame(self, padding=(10, 0, 10, 10))
@@ -587,22 +609,27 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
         f = ttk.Frame(self, padding=8)
         f.pack(fill="x")
         if modus == "uebertragen":
-            ttk.Label(f, text="Intervall:").grid(row=0, column=0, sticky="w")
+            beschriftung(f, "Intervall:", hilfe.INTERVALL).grid(row=0, column=0, sticky="w")
             self.var_intervall = tk.StringVar(value=app.einst.get("intervall_brunnen") or feueron.INTERVALLE[0])
             ttk.Combobox(f, textvariable=self.var_intervall, values=feueron.INTERVALLE, state="readonly",
                          width=30).grid(row=0, column=1, sticky="w", padx=4)
-            ttk.Label(f, text="Prüfer:").grid(row=1, column=0, sticky="w", pady=(4, 0))
+            beschriftung(f, "Prüfer:", hilfe.PRUEFER).grid(row=1, column=0, sticky="w", pady=(4, 0))
             self.var_pruefer = tk.StringVar(value=app.einst.get("pruefer", ""))
             ttk.Entry(f, textvariable=self.var_pruefer, width=32).grid(row=1, column=1, sticky="w", padx=4,
                                                                        pady=(4, 0))
             ttk.Label(f, text="(leer = Name des angemeldeten FeuerON-Kontos)", foreground="#555").grid(
                 row=1, column=2, sticky="w")
-            ttk.Label(f, text="Uhrzeit:").grid(row=2, column=0, sticky="w", pady=(4, 0))
+            beschriftung(f, "Uhrzeit:", hilfe.UHRZEIT).grid(row=2, column=0, sticky="w", pady=(4, 0))
             self.var_zeit = tk.StringVar(value=app.einst.get("zeit", "12:00"))
             ttk.Entry(f, textvariable=self.var_zeit, width=8).grid(row=2, column=1, sticky="w", padx=4, pady=(4, 0))
             self.var_test = tk.BooleanVar(value=False)
-            ttk.Checkbutton(f, text="Nur testen: Formulare ausfüllen, aber nicht speichern",
-                            variable=self.var_test).grid(row=3, column=0, columnspan=3, sticky="w", pady=(6, 0))
+            tf = ttk.Frame(f)
+            tf.grid(row=3, column=0, columnspan=3, sticky="w", pady=(6, 0))
+            ttk.Checkbutton(tf, text="Nur testen: Formulare ausfüllen, aber nicht speichern",
+                            variable=self.var_test).pack(side="left")
+            hilfe.fragezeichen(tf, hilfe.NUR_TESTEN + " Prüfwerte lassen sich im Test nicht ausprobieren, weil "
+                                                      "sie eine gespeicherte Prüfung brauchen.").pack(side="left",
+                                                                                                 padx=(3, 0))
             neu = sum(b.fid is None for b in liste)
             ge = sum(b.geaendert for b in liste)
             pr = sum(b.pruefung.aktiv for b in liste)
@@ -629,6 +656,7 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
         self.protocol("WM_DELETE_WINDOW", self._schliessen)
         self.zugang = zugang.fuer_anmeldung(app.einst.get("organisation", ""))
         self._log(zugang.hinweis(self.zugang))
+        self._log(hilfe.VERSIONSHINWEIS)
 
     def _log(self, text: str) -> None:
         self.txt.config(state="normal")

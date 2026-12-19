@@ -1,17 +1,18 @@
-# HydraCheck Celle – Hydranten- und Löschbrunnenprüfung
+# HydraCheck – Hydranten- und Löschbrunnenprüfung
 
 Windows-Programm für Feuerwehren, das die jährliche Prüfung von Hydranten und Löschbrunnen erleichtert:
 
 - **Hydranten (Landkreis Celle):** füllt die Hydranten-Prüfkarten des Netzbetreibers CUN (PDF-Formulare) aus und trägt die Prüfungen in **FeuerON** ein.
 - **Löschbrunnen (überall, wo FeuerON genutzt wird):** lädt die Brunnen aus FeuerON, nimmt Prüfung, Mängel und Stammdaten auf und schreibt sie zurück. Dieser Teil hängt nicht von den CUN-Karten ab und funktioniert für jede Organisation in FeuerON.
 
-Das Programm ist auf keine Ortsfeuerwehr voreingestellt; Name, Kürzel und Vorgaben werden beim ersten Start in den Einstellungen eingetragen.
+Das Programm ist auf keine Ortsfeuerwehr voreingestellt; Name, Kürzel und Vorgaben werden beim ersten Start in den Einstellungen eingetragen. Ein blaues **?** neben einem Feld zeigt beim Überfahren mit der Maus eine Erklärung.
 
-> **Getestet mit FeuerON 2026.22.1** (Stand 19.12.2026). Ändert Dräger die Oberfläche von FeuerON, kann die Übertragung scheitern. Mit „Nur testen“ lässt sich das vorher gefahrlos prüfen.
+> **Getestet mit FeuerON 2026.22.1** (Stand 19.12.2026). Ändert Dräger die Oberfläche von FeuerON, kann die Übertragung scheitern. Mit „Nur testen“ lässt sich das vorher gefahrlos prüfen. Programmversion und getestete FeuerON-Version stehen auch im Programm unter **Über…**.
 
 ## Inhalt
 
 - [Hydranten-Prüfkarten](#hydranten-prüfkarten)
+- [Fehlende Hydranten](#fehlende-hydranten)
 - [Übertragung nach FeuerON](#übertragung-nach-feueron)
 - [Reiter „Löschbrunnen“](#reiter-löschbrunnen)
 - [Einstellungen](#einstellungen)
@@ -37,6 +38,16 @@ Jede Eingabe an einem Hydranten nimmt ihn automatisch in die Auswahl. Das Prüfd
 **Bilder:** Über „Hinzufügen…“ lassen sich Fotos zu einem Hydranten wählen. Beim Erstellen werden sie in den Zielordner kopiert und wie die Karte ohne Ort benannt, fortlaufend nummeriert, z. B. `Hauptstraße_Hydrant_Nr_050_Hydrantenkontrolle_Feuerwehr-37041926_1.jpg`. Die Originalfotos bleiben unverändert.
 
 Die ausgefüllten Karten werden im Zielordner gespeichert, die Originale bleiben unverändert. Der Zielordner ist wählbar; leer bzw. „Standard“ = Unterordner `Ausgefüllt` im Kartenordner. Zusätzlich wird dort `Prüfergebnisse.csv` fortgeschrieben. Diese Datei ist die Grundlage für die Übertragung nach FeuerON.
+
+### Fehlende Hydranten
+
+Für Hydranten, die vor Ort gefunden werden, aber keine CUN-Prüfkarte haben: **Fehlende Hydranten…**
+
+- **Neu… / Bearbeiten…**: Lage (Straße, Hausnummer, Ort, Lagebeschreibung, Koordinaten aus Google-Maps-Link), Art (Unter-/Überflurhydrant), Nennweite, Angaben vom Hinweisschild, Mängel (dieselbe Liste wie auf den Karten), Bemerkung und Fotos.
+- Jeder Eintrag bekommt eine laufende Nummer, die auch nach dem Löschen anderer Einträge nicht neu vergeben wird.
+- **Excel schreiben…**: erstellt eine Excel-Liste für den Netzbetreiber CUN (z. B. auf dem USB-Stick) und kopiert die Fotos in denselben Ordner, benannt wie `Fehlender_Hydrant_01_Hauptstraße_12_1.jpg`. Die Liste enthält einen Google-Maps-Link je Hydrant.
+
+Die Einträge werden in `%APPDATA%\HydraCheck\fehlende_hydranten.json` gespeichert.
 
 ## Übertragung nach FeuerON
 

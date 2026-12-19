@@ -16,8 +16,11 @@ from tkinter import filedialog, messagebox, ttk
 
 from . import feueron, zugang
 from . import brunnen as bm
+from . import __version__, hilfe
+from .hilfe import beschriftung
 from .organisationen import ORGANISATIONEN
 from .brunnen_gui import BrunnenTab
+from .fehlende_gui import FehlendeDialog
 from .pruefkarte import MAENGEL, Hydrant, fuelle_karte, lese_karte
 
 logging.getLogger("pypdf").setLevel(logging.ERROR)
@@ -29,6 +32,7 @@ _APPDATA = Path(os.environ.get("APPDATA", Path.home()))
 EINSTELLUNGEN = _APPDATA / "HydraCheck" / "einstellungen.json"
 EINSTELLUNGEN_ALT = _APPDATA / "FeuerOnAbgleich" / "einstellungen.json"   # vor der Umbenennung
 BRUNNEN_DATEI = EINSTELLUNGEN.parent / "loeschbrunnen.json"
+FEHLENDE_DATEI = EINSTELLUNGEN.parent / "fehlende_hydranten.json"
 STANDARD = {"ordner": "", "ziel": "", "bearbeiter": "", "dauer": "0,7",
             "intervall": feueron.INTERVALLE[0], "intervall_brunnen": feueron.INTERVALLE[0],
             "pruefer": "", "zeit": "12:00",
@@ -82,7 +86,7 @@ def speichere_einstellungen(werte: dict) -> None:
 class App(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
-        self.title("HydraCheck Celle")
+        self.title(f"HydraCheck {__version__}")
         self.geometry("1280x930")
         self.minsize(1000, 700)
 
@@ -102,6 +106,7 @@ class App(tk.Tk):
 
         menue = tk.Menu(self)
         menue.add_command(label="Einstellungen…", command=self.einstellungen)
+        menue.add_command(label="Über…", command=self.ueber)
         self.config(menu=menue)
         self._baue_oberflaeche()
         if not self.einst.get("eingerichtet"):
@@ -109,6 +114,9 @@ class App(tk.Tk):
 
     def einstellungen(self, erststart: bool = False) -> None:
         EinstellungenDialog(self, erststart)
+
+    def ueber(self) -> None:
+        messagebox.showinfo("Über HydraCheck", hilfe.ueber_text(), parent=self)
 
     # ---------- Aufbau ----------
     def _baue_oberflaeche(self) -> None:
@@ -121,11 +129,17 @@ class App(tk.Tk):
 
         oben = ttk.Frame(p, padding=8)
         oben.pack(fill="x")
-        ttk.Label(oben, text="Ordner mit Prüfkarten:").grid(row=0, column=0, sticky="w")
+        beschriftung(oben, "Ordner mit Prüfkarten:",
+                     "Ordner mit den leeren CUN-Prüfkarten (PDF), z. B. auf dem USB-Stick. "
+                     "Die Originale werden nie verändert.").grid(row=0, column=0, sticky="w")
         ttk.Entry(oben, textvariable=self.var_ordner, width=70).grid(row=0, column=1, sticky="we", padx=4)
         ttk.Button(oben, text="Wählen…", command=self._waehle_ordner).grid(row=0, column=2)
         ttk.Button(oben, text="Neu laden", command=self._lade_ordner).grid(row=0, column=3, padx=4)
-        ttk.Label(oben, text="Zielordner:").grid(row=1, column=0, sticky="w", pady=(4, 0))
+        beschriftung(oben, "Zielordner:",
+                     "Hier landen die ausgefüllten Karten, die kopierten Fotos und „Prüfergebnisse.csv“ "
+                     "(Grundlage für die Übertragung nach FeuerON). Leer bzw. „Standard“ = Unterordner "
+                     "„Ausgefüllt“ im Ordner mit den Prüfkarten. Darf nicht der Ordner mit den leeren Karten sein."
+                     ).grid(row=1, column=0, sticky="w", pady=(4, 0))
         ttk.Entry(oben, textvariable=self.var_ziel, width=70).grid(row=1, column=1, sticky="we", padx=4, pady=(4, 0))
         ttk.Button(oben, text="Wählen…", command=self._waehle_ziel).grid(row=1, column=2, pady=(4, 0))
         ttk.Button(oben, text="Standard", command=lambda: self.var_ziel.set("")).grid(
@@ -139,12 +153,15 @@ class App(tk.Tk):
 
         einst = ttk.Frame(p, padding=(8, 0, 8, 8))
         einst.pack(fill="x")
-        for i, (text, var, breite) in enumerate([
-            ("Prüfdatum:", self.var_datum, 12),
-            ("Bearbeitet durch:", self.var_bearbeiter, 28),
-            ("Gesamtdauer (h):", self.var_dauer, 6),
+        for i, (text, var, breite, tipp) in enumerate([
+            ("Prüfdatum:", self.var_datum, 12, "Datum der Prüfung (TT.MM.JJJJ). Wird auf der Karte in beide "
+                                               "Datumsfelder eingetragen und beim Übertragen nach FeuerON verwendet."),
+            ("Bearbeitet durch:", self.var_bearbeiter, 28, "Steht auf jeder Karte im Feld „Bearbeitet durch“. "
+                                                           "Vorgabe aus den Einstellungen."),
+            ("Gesamtdauer (h):", self.var_dauer, 6, "Zeitaufwand je Hydrant in Stunden, z. B. 0,7. "
+                                                    "Vorgabe aus den Einstellungen."),
         ]):
-            ttk.Label(einst, text=text).grid(row=0, column=2 * i, sticky="w", padx=(0 if i == 0 else 16, 4))
+            beschriftung(einst, text, tipp).grid(row=0, column=2 * i, sticky="w", padx=(0 if i == 0 else 16, 4))
             ttk.Entry(einst, textvariable=var, width=breite).grid(row=0, column=2 * i + 1)
 
         haupt = ttk.PanedWindow(p, orient="horizontal")
@@ -192,11 +209,18 @@ class App(tk.Tk):
         abschluss.pack(fill="x", pady=(0, 4))
         self.var_durch = tk.StringVar(value="ja")
         self.var_ok = tk.StringVar(value="auto")
-        ttk.Label(abschluss, text="Durchgeführt:").grid(row=0, column=0, sticky="w")
+        beschriftung(abschluss, "Durchgeführt:",
+                     "„Nein“, wenn der Hydrant nicht geprüft werden konnte (z. B. zugeparkt). Die Karte wird "
+                     "trotzdem erstellt, „Hydrant in Ordnung“ bleibt leer, und die Prüfung wird nicht nach "
+                     "FeuerON übertragen.").grid(row=0, column=0, sticky="w")
         for sp, (text, wert) in enumerate([("Ja", "ja"), ("Nein", "nein")], start=1):
             ttk.Radiobutton(abschluss, text=text, value=wert, variable=self.var_durch,
                             command=self._formular_geaendert).grid(row=0, column=sp, sticky="w", padx=(8, 0))
-        ttk.Label(abschluss, text="Hydrant in Ordnung:").grid(row=1, column=0, sticky="w", pady=(2, 0))
+        beschriftung(abschluss, "Hydrant in Ordnung:",
+                     "„automatisch“: ohne Mängel Ja, mit Mängeln Nein. Von Hand auf Ja setzen, wenn der Hydrant "
+                     "trotz kleinem Mangel einsatzbereit ist. In FeuerON gilt „in Ordnung“ als bestandene Prüfung; "
+                     "bei „Nein“ wird dort „Funktionstüchtig“ entfernt.").grid(row=1, column=0, sticky="w",
+                                                                              pady=(2, 0))
         self.rb_ok = []
         for sp, (text, wert) in enumerate([("automatisch", "auto"), ("Ja", "ja"), ("Nein", "nein")], start=1):
             rb = ttk.Radiobutton(abschluss, text=text, value=wert, variable=self.var_ok,
@@ -247,6 +271,16 @@ class App(tk.Tk):
         self.btn_erstellen = ttk.Button(unten, text="Prüfkarten erstellen", command=self._erstellen)
         self.btn_erstellen.pack(side="right")
         ttk.Button(unten, text="Nach FeuerON übertragen…", command=self._feueron).pack(side="right", padx=8)
+        ttk.Button(unten, text="Fehlende Hydranten…", command=self._fehlende).pack(side="right")
+
+    def _fehlende(self) -> None:
+        """Nur ein Fenster, sonst würden sich zwei Listen gegenseitig überschreiben."""
+        d = getattr(self, "_fehlende_dlg", None)
+        if d is not None and d.winfo_exists():
+            d.deiconify()
+            d.lift()
+            return
+        self._fehlende_dlg = FehlendeDialog(self, FEHLENDE_DATEI)
 
     # ---------- Zielordner ----------
     def _ziel(self) -> Path:
@@ -582,21 +616,32 @@ class EinstellungenDialog(tk.Toplevel):
         f = ttk.Frame(self, padding=12)
         f.pack(fill="both", expand=True)
         if erststart:
-            ttk.Label(f, text="Willkommen bei HydraCheck Celle!\nBitte die Angaben der eigenen Feuerwehr eintragen. "
+            ttk.Label(f, text="Willkommen bei HydraCheck!\nBitte die Angaben der eigenen Feuerwehr eintragen. "
                               "Sie lassen sich später über „Einstellungen…“ ändern.",
                       justify="left").grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
+        vorgabe_brunnen = ("Wird bei „Neuer Brunnen…“ vorausgefüllt und für das Beispiel der Kennung verwendet. "
+                           "Kann leer bleiben.")
         zeilen = [
-            ("Feuerwehr („Bearbeitet durch“):", "bearbeiter", 32, "z. B. FFW Musterdorf – steht auf den Prüfkarten"),
-            ("Gesamtdauer je Karte (h):", "dauer", 6, "Vorgabe für die Prüfkarten"),
-            ("Kürzel für Löschbrunnen:", "kuerzel", 8, "z. B. MSD – für {Kürzel} im Schema"),
-            ("Schema Löschbrunnen-Kennung:", "schema_brunnen", 32, None),
-            ("PLZ (neue Brunnen):", "plz", 8, "Vorgaben für „Neuer Brunnen…“"),
-            ("Ort:", "ort", 32, ""),
-            ("Ortsteil:", "ortsteil", 32, ""),
+            ("Feuerwehr („Bearbeitet durch“):", "bearbeiter", 32, "z. B. FFW Musterdorf – steht auf den Prüfkarten",
+             "Name der eigenen Feuerwehr. Steht auf jeder Prüfkarte im Feld „Bearbeitet durch“ und lässt sich im "
+             "Hauptfenster vor dem Erstellen noch ändern. Pflichtfeld."),
+            ("Gesamtdauer je Karte (h):", "dauer", 6, "Vorgabe für die Prüfkarten",
+             "Zeitaufwand je Hydrant in Stunden (z. B. 0,7), der auf jede Karte geschrieben wird. "
+             "Im Hauptfenster änderbar."),
+            ("Kürzel für Löschbrunnen:", "kuerzel", 8, "z. B. MSD – für {Kürzel} im Schema",
+             "Kurzzeichen der eigenen Feuerwehr bzw. des Orts, höchstens 8 Buchstaben oder Ziffern. "
+             "Wird im Schema für {Kürzel} eingesetzt."),
+            ("Schema Löschbrunnen-Kennung:", "schema_brunnen", 32, None,
+             "Bauplan für die Kennung neuer Löschbrunnen (Feld „Identifikation“ in FeuerON, höchstens 35 Zeichen). "
+             "„Vorschlag“ beim Anlegen eines Brunnens nutzt dieses Schema. Bestehende Kennungen werden nie "
+             "umbenannt."),
+            ("PLZ (neue Brunnen):", "plz", 8, "Vorgaben für „Neuer Brunnen…“", vorgabe_brunnen),
+            ("Ort:", "ort", 32, "", vorgabe_brunnen),
+            ("Ortsteil:", "ortsteil", 32, "", vorgabe_brunnen),
         ]
         i = 1
-        for text, key, breite, hinweis in zeilen:
-            ttk.Label(f, text=text).grid(row=i, column=0, sticky="w", pady=2)
+        for text, key, breite, hinweis, tipp in zeilen:
+            beschriftung(f, text, tipp).grid(row=i, column=0, sticky="w", pady=2)
             ttk.Entry(f, textvariable=self.v[key], width=breite).grid(row=i, column=1, sticky="w", pady=2)
             if hinweis:
                 ttk.Label(f, text=hinweis, foreground="#555").grid(row=i, column=2, sticky="w", padx=(6, 0))
@@ -639,7 +684,8 @@ class EinstellungenDialog(tk.Toplevel):
         z.grid(row=zeile, column=0, columnspan=3, sticky="we", pady=(12, 0))
         ttk.Checkbutton(z, text="Zugangsdaten speichern und automatisch anmelden", variable=self.var_merken,
                         command=self._zugang_status).grid(row=0, column=0, columnspan=2, sticky="w")
-        ttk.Label(z, text="Gemeinde/Stadt:").grid(row=1, column=0, sticky="w", pady=2)
+        beschriftung(z, "Gemeinde/Stadt:", "Genau wie in der Auswahlliste auf der FeuerON-Anmeldeseite. "
+                                           "Tippen filtert die Liste.").grid(row=1, column=0, sticky="w", pady=2)
         self.cb_org = ttk.Combobox(z, textvariable=self.var_org, values=ORGANISATIONEN, width=40)
         self.cb_org.grid(row=1, column=1, sticky="w", pady=2)
         self.cb_org.bind("<KeyRelease>", self._org_filter)
@@ -748,22 +794,26 @@ class FeuerOnDialog(tk.Toplevel):
 
         f = ttk.Frame(self, padding=8)
         f.pack(fill="x")
-        ttk.Label(f, text="Intervall:").grid(row=0, column=0, sticky="w")
+        beschriftung(f, "Intervall:", hilfe.INTERVALL).grid(row=0, column=0, sticky="w")
         self.var_intervall = tk.StringVar(value=app.einst.get("intervall") or feueron.INTERVALLE[0])
         ttk.Combobox(f, textvariable=self.var_intervall, values=feueron.INTERVALLE, state="readonly",
                      width=30).grid(row=0, column=1, sticky="w", padx=4)
-        ttk.Label(f, text="Prüfer:").grid(row=1, column=0, sticky="w", pady=(4, 0))
+        beschriftung(f, "Prüfer:", hilfe.PRUEFER).grid(row=1, column=0, sticky="w", pady=(4, 0))
         self.var_pruefer = tk.StringVar(value=app.einst.get("pruefer", ""))
         ttk.Entry(f, textvariable=self.var_pruefer, width=32).grid(row=1, column=1, sticky="w", padx=4, pady=(4, 0))
         ttk.Label(f, text="(leer = Name des angemeldeten FeuerON-Kontos)", foreground="#555").grid(
             row=1, column=2, sticky="w")
-        ttk.Label(f, text="Uhrzeit:").grid(row=2, column=0, sticky="w", pady=(4, 0))
+        beschriftung(f, "Uhrzeit:", hilfe.UHRZEIT).grid(row=2, column=0, sticky="w", pady=(4, 0))
         self.var_zeit = tk.StringVar(value=app.einst.get("zeit", "12:00"))
         ttk.Entry(f, textvariable=self.var_zeit, width=8).grid(row=2, column=1, sticky="w", padx=4, pady=(4, 0))
         ttk.Label(f, text="(Pflichtfeld in FeuerON)", foreground="#555").grid(row=2, column=2, sticky="w")
         self.var_test = tk.BooleanVar(value=False)
-        ttk.Checkbutton(f, text="Nur testen: Formulare ausfüllen, aber nicht speichern",
-                        variable=self.var_test).grid(row=3, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        tf = ttk.Frame(f)
+        tf.grid(row=3, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        ttk.Checkbutton(tf, text="Nur testen: Formulare ausfüllen, aber nicht speichern",
+                        variable=self.var_test).pack(side="left")
+        hilfe.fragezeichen(tf, hilfe.NUR_TESTEN + " „Funktionstüchtig“ wird dabei nicht verändert.").pack(
+            side="left", padx=(3, 0))
         info = f"Prüfdatum {datum} · {len(self.liste)} Hydrant(en) werden übertragen"
         if nicht:
             info += f" · {nicht} nicht durchgeführt (werden ausgelassen)"
@@ -785,6 +835,7 @@ class FeuerOnDialog(tk.Toplevel):
         self.protocol("WM_DELETE_WINDOW", self._schliessen)
         self.zugang = zugang.fuer_anmeldung(app.einst.get("organisation", ""))
         self._log(zugang.hinweis(self.zugang))
+        self._log(hilfe.VERSIONSHINWEIS)
 
     def _log(self, text: str) -> None:
         self.txt.config(state="normal")
