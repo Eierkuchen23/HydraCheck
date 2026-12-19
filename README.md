@@ -33,7 +33,7 @@ Optional **FeuerON-Anmeldung**: Gemeinde/Stadt (wie auf der Anmeldeseite), Benut
 
 Nach dem Erstellen der Karten: **Nach FeuerON übertragen…**
 
-- Es öffnet sich ein Edge-Fenster. Dort selbst anmelden, oder das Programm meldet sich mit den unter „Einstellungen…“ gespeicherten Zugangsdaten an.
+- Es öffnet sich ein Browserfenster: Microsoft Edge, sonst Google Chrome, sonst ein installiertes Chromium (Linux: `chromium`/`chromium-browser` im PATH). Dort selbst anmelden, oder das Programm meldet sich mit den unter „Einstellungen…“ gespeicherten Zugangsdaten an.
 - Einstellbar: Intervall (Standard: Jährliche Überprüfung), Prüfer (leer = Name des FeuerON-Kontos, max. 25 Zeichen), Uhrzeit (Pflichtfeld, Standard 12:00).
 - „Nur testen“ (optional) füllt die Formulare aus und bricht ohne Speichern ab.
 - „Prüfung bestanden“ entspricht „Hydrant in Ordnung“. Bei „nicht in Ordnung“ wird am Hydranten „Funktionstüchtig“ entfernt.
@@ -47,7 +47,7 @@ Für Löschbrunnen gibt es keine CUN-Karten. Ablauf:
 1. **Aus FeuerON laden…**: alle Löschbrunnen mit Stammdaten, letzter Prüfung und Mängeln. Lokale Prüfungen und neue Brunnen bleiben beim Neuladen erhalten.
 2. Prüfen: Schild, Bügel, Verschluss (in Ordnung / beschädigt / fehlt), liefert Wasser (Ja / sehr schlecht / Nein), Eingangsdruck bei 5 und 8 bar. Bestehende Mängel (alle außer „Erledigt“) bestätigen oder als erledigt markieren, neue Mängel als Freitext.
    „Bestanden“ ist Ja, außer der Brunnen liefert kein oder nur sehr schlecht Wasser (änderbar).
-3. **Neuer Brunnen… / Stammdaten bearbeiten…**: Kennung nach Schema `LB-<Kürzel>-<Straße>-NN` (Vorschlag, max. 35 Zeichen), Koordinaten aus Google-Maps-Link, Wasserlieferung in l/min.
+3. **Neuer Brunnen… / Stammdaten bearbeiten…**: Kennung nach Schema `LB-<Kürzel>-<Straße>-NN` (Vorschlag, max. 35 Zeichen), Koordinaten aus Google-Maps-Link, Wasserlieferung in l/min, optional ein Bild (wird beim Übertragen als Stammdaten-„Bild“ hochgeladen und ersetzt ein vorhandenes).
 4. **Nach FeuerON übertragen…**: Brunnen anlegen/ändern, Prüfung, Prüfwerte (PE5/PE8 in bar), neue Mängel (Nummer fortlaufend, Status „Neu gemeldet“), bestehende Mängel auf „Erledigt“ setzen bzw. Vermerk „bestätigt bei Prüfung am …“. „Nur testen“ ist optional (nicht voreingestellt); am Ende meldet ein Fenster „Fertig“ bzw. „Test erfolgreich“.
 
 Die Daten werden laufend in `%APPDATA%\HydraCheck\loeschbrunnen.json` gespeichert (Arbeit ohne Internet möglich). **Liste leeren…** entfernt sie lokal, nicht in FeuerON.

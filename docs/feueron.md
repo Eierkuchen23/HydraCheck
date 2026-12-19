@@ -48,6 +48,12 @@ Formular `ws-page-hydranten-Mangel.do`.
 | Mangel | `mangel` | Text |
 | Bemerkung | `bemerkung` | Textarea |
 
+## Bilder und Dokumente (untersucht am 19.12.2026, Version 2026.22.1)
+
+- **Wasserentnahmestelle → Bild** (`ws-page-hydranten-StammBild.do`): genau ein Bild je Objekt. „Ändern“ → `input[type=file][name=formFile]` → Knopf „Hochladen“ (`input[type=submit][name=upload]`); damit ist das Bild gespeichert, „Speichern“ ist danach ausgegraut. Anzeige über `ws-prStamm-image-hydranten.do`. Getestet am 19.12.2026 mit LB-MSD-Test-01 (Testbild 320×240).
+- **Sonstige → Dokumente** (`ws-page-hydranten-Dokumente.do`): beliebig viele Einträge; „Neuer Eintrag“ mit `filename` (Bezeichnung, max. 100 Zeichen), `theFile`, Checkbox „Freigegeben für Sondereinsatzmittelsuche“. Vom Programm nicht genutzt.
+- **Prüfung → Prüfdokument**: genau eine Datei je Prüfung (siehe oben).
+
 ## Abgleich Karten ↔ FeuerON (Protokolle 2026)
 
 Von 39 Karten sind 8 Hydranten in FeuerON (OF Musterdorf) nicht vorhanden:

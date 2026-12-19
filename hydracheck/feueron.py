@@ -6,7 +6,9 @@ Aufbau der FeuerON-Masken: siehe docs/feueron.md.
 """
 from __future__ import annotations
 
+import os
 import re
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -94,8 +96,23 @@ class FeuerOnFehler(Exception):
     pass
 
 
+def _chromium_pfade() -> list[str]:
+    """Installierte Chromium-Programme (Linux: über PATH, Windows: übliche Installationsorte)."""
+    pfade = [shutil.which(n) for n in ("chromium", "chromium-browser")]
+    for basis in (os.environ.get("LOCALAPPDATA"), os.environ.get("PROGRAMFILES"),
+                  os.environ.get("PROGRAMFILES(X86)")):
+        if basis:
+            pfade.append(str(Path(basis) / "Chromium" / "Application" / "chrome.exe"))
+    pfade += ["/snap/bin/chromium", "/usr/lib/chromium/chromium"]
+    gesehen: list[str] = []
+    for p in pfade:
+        if p and Path(p).is_file() and p not in gesehen:
+            gesehen.append(p)
+    return gesehen
+
+
 class FeuerOn:
-    """Steuert ein sichtbares Edge-Fenster. Alle Methoden im selben Thread aufrufen."""
+    """Steuert ein sichtbares Browserfenster (Edge, Chrome oder Chromium). Alle Methoden im selben Thread aufrufen."""
 
     def __init__(self, log: Callable[[str], None] = print) -> None:
         self.log = log
@@ -106,10 +123,18 @@ class FeuerOn:
     def start(self) -> None:
         from playwright.sync_api import sync_playwright
         self._pw = sync_playwright().start()
-        try:
-            self._browser = self._pw.chromium.launch(channel="msedge", headless=False)
-        except Exception:  # noqa: BLE001 – Edge fehlt: Chrome versuchen
-            self._browser = self._pw.chromium.launch(channel="chrome", headless=False)
+        versuche = [("Edge", {"channel": "msedge"}), ("Chrome", {"channel": "chrome"})]
+        versuche += [("Chromium", {"executable_path": p}) for p in _chromium_pfade()]
+        for name, art in versuche:
+            try:
+                self._browser = self._pw.chromium.launch(headless=False, **art)
+                self.log(f"Browser: {name}")
+                break
+            except Exception:  # noqa: BLE001 – nicht installiert: nächsten versuchen
+                continue
+        else:
+            raise FeuerOnFehler("Kein passender Browser gefunden. Bitte Microsoft Edge, Google Chrome "
+                                "oder Chromium installieren.")
         self.page = self._browser.new_page(viewport={"width": 1280, "height": 900})
         self.page.set_default_timeout(20000)
 
@@ -477,6 +502,27 @@ class FeuerOn:
         if not neu:
             raise FeuerOnFehler("Brunnen gespeichert, aber in der Liste nicht gefunden – bitte in FeuerON prüfen.")
         return neu
+
+    def lade_bild(self, kenn: str, fid: str | None, datei: Path, speichern: bool) -> str:
+        """Lädt das Stammdaten-„Bild“ hoch (ersetzt ein vorhandenes)."""
+        if not datei.is_file():
+            raise FeuerOnFehler(f"Bild nicht gefunden: {datei}")
+        p = self.page
+        self._oeffne(kenn, fid)
+        self._seite("Wasserentnahmestelle", "Bild", "Bild", kenn)
+        p.locator("#changeButton").click()
+        self._warte()
+        p.locator("input[type=file][name=formFile]").set_input_files(str(datei))
+        if not speichern:
+            self._abbrechen()
+            return f"Bild „{datei.name}“ ausgewählt (Test)"
+        p.locator('input[type=submit][name=upload]').click()   # „Hochladen“
+        self._warte()
+        speichern_knopf = p.locator("#saveButton")
+        if speichern_knopf.count() and speichern_knopf.first.is_visible() and speichern_knopf.first.is_enabled():
+            speichern_knopf.first.click()
+            self._warte()
+        return f"Bild „{datei.name}“ hochgeladen"
 
     def trage_pruefwerte(self, kenn: str, fid: str | None, datum: str,
                          werte: list[tuple[str, str, str, str]], speichern: bool) -> str:

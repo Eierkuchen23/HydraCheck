@@ -43,6 +43,7 @@ class Brunnen:
     maengel: list[Mangel] = field(default_factory=list)   # alle, auch erledigte
     geaendert: bool = False             # Stammdaten lokal geändert
     pruefung: Pruefung = field(default_factory=Pruefung)
+    bild: str = ""                      # Bilddatei, die als Stammdaten-„Bild“ hochgeladen werden soll
 
     @property
     def offene(self) -> list[Mangel]:
@@ -72,12 +73,14 @@ class Brunnen:
             teile.append("neu")
         elif self.geaendert:
             teile.append("geändert")
+        if self.bild:
+            teile.append("neues Bild")
         if self.pruefung.aktiv:
             teile.append("in Ordnung" if self.bestanden() else "nicht in Ordnung")
         return ", ".join(teile)
 
     def offen_fuer_feueron(self) -> bool:
-        return self.fid is None or self.geaendert or self.pruefung.aktiv
+        return self.fid is None or self.geaendert or self.pruefung.aktiv or bool(self.bild)
 
 
 # ---------- Speicherung ----------
@@ -88,7 +91,7 @@ def _brunnen_aus(d: dict) -> Brunnen:
     return Brunnen(
         stamm=Stammdaten(**d["stamm"]), fid=d.get("fid"), kennung_feueron=d.get("kennung_feueron", ""),
         letzte_pruefung=d.get("letzte_pruefung", ""), maengel=[Mangel(**m) for m in d.get("maengel", [])],
-        geaendert=d.get("geaendert", False), pruefung=Pruefung(**p))
+        geaendert=d.get("geaendert", False), pruefung=Pruefung(**p), bild=d.get("bild", ""))
 
 
 def lade(datei: Path) -> list[Brunnen]:
@@ -115,7 +118,7 @@ def zusammenfuehren(lokal: list[Brunnen], geladen: list[tuple[str, Stammdaten, s
         if a:
             if a.geaendert:
                 b.stamm, b.geaendert = a.stamm, True
-            b.pruefung = a.pruefung
+            b.pruefung, b.bild = a.pruefung, a.bild
             offen = {m.nr for m in b.offene}
             b.pruefung.aktionen = {nr: v for nr, v in b.pruefung.aktionen.items() if nr in offen}
         res.append(b)

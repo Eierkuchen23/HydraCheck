@@ -8,12 +8,13 @@ import threading
 import tkinter as tk
 from datetime import date
 from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from . import brunnen as bm
 from . import feueron, zugang
 from .feueron import Stammdaten
 
+BILDTYPEN = [("Bilder", "*.jpg *.jpeg *.png *.gif *.bmp"), ("Alle Dateien", "*.*")]
 PE5 = ("Eingangsdruck bei 5 bar Ausgangsdruck", "PE5")
 PE8 = ("Eingangsdruck bei 8 bar Ausgangsdruck", "PE8")
 
@@ -335,15 +336,16 @@ class BrunnenTab(ttk.Frame):
             self._fuelle_liste()
             self._zeige(None)
 
-    def stamm_uebernehmen(self, b: bm.Brunnen | None, s: Stammdaten) -> None:
+    def stamm_uebernehmen(self, b: bm.Brunnen | None, s: Stammdaten, bild: str = "") -> None:
         if b is None:
-            b = bm.Brunnen(stamm=s)
+            b = bm.Brunnen(stamm=s, bild=bild)
             self.brunnen.append(b)
             self.brunnen.sort(key=lambda x: x.stamm.kennung.lower())
         else:
             if s != b.stamm:
                 b.stamm = s
                 b.geaendert = b.fid is not None
+            b.bild = bild
         self.aktuell = b
         self._speichere()
         self._fuelle_liste()
@@ -387,6 +389,8 @@ class BrunnenTab(ttk.Frame):
         if ergebnis.get("stamm"):
             b.geaendert = False
             b.kennung_feueron = b.stamm.kennung
+        if ergebnis.get("bild"):
+            b.bild = ""
         if ergebnis.get("pruefung"):
             datum = ergebnis["pruefung"]
             if feueron._datum_key(datum) >= feueron._datum_key(b.letzte_pruefung or ""):
@@ -467,6 +471,13 @@ class StammDialog(tk.Toplevel):
         zeile("Leitungsdurchmesser:", ttk.Combobox(f, textvariable=self.v["durchmesser"],
                                                    values=feueron.DURCHMESSER, state="readonly", width=8))
         zeile("Funktionstüchtig:", ttk.Checkbutton(f, variable=self.var_funktion))
+        self.var_bild = tk.StringVar(value=b.bild if b else "")
+        bf = ttk.Frame(f)
+        ttk.Entry(bf, textvariable=self.var_bild, width=36, state="readonly").pack(side="left", fill="x",
+                                                                                expand=True)
+        ttk.Button(bf, text="Wählen…", command=self._bild_waehlen).pack(side="left", padx=(4, 0))
+        ttk.Button(bf, text="Entfernen", command=lambda: self.var_bild.set("")).pack(side="left", padx=(4, 0))
+        zeile("Bild:", bf, "ersetzt beim Übertragen das Bild in FeuerON")
         f.columnconfigure(1, weight=1)
 
         u = ttk.Frame(self, padding=(10, 0, 10, 10))
@@ -505,9 +516,19 @@ class StammDialog(tk.Toplevel):
         self.v["lat"].set(k[0])
         self.v["lon"].set(k[1])
 
+    def _bild_waehlen(self) -> None:
+        alt = self.var_bild.get()
+        pfad = filedialog.askopenfilename(parent=self, title="Bild des Löschbrunnens", filetypes=BILDTYPEN,
+                                          initialdir=str(Path(alt).parent) if alt else None)
+        if pfad:
+            self.var_bild.set(str(Path(pfad)))
+
     def _ok(self) -> None:
         w = {k: v.get().strip() for k, v in self.v.items()}
         fehler = bm.kennung_fehler(w["kennung"], self._andere())
+        bild = self.var_bild.get()
+        if not fehler and bild and not Path(bild).is_file():
+            fehler = f"Bild nicht gefunden:\n{bild}"
         if not fehler and w["typ"] not in feueron.TYPEN_BRUNNEN:
             fehler = "Bitte einen Typ wählen."
         if not fehler and w["wasserlieferung"] and not w["wasserlieferung"].isdigit():
@@ -528,7 +549,7 @@ class StammDialog(tk.Toplevel):
             messagebox.showerror("Stammdaten", fehler, parent=self)
             return
         s = Stammdaten(**w, lage=self.txt_lage.get("1.0", "end").strip(), funktion=self.var_funktion.get())
-        self.tab.stamm_uebernehmen(self.b, s)
+        self.tab.stamm_uebernehmen(self.b, s, bild)
         self.destroy()
 
 
@@ -568,8 +589,9 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
             neu = sum(b.fid is None for b in liste)
             ge = sum(b.geaendert for b in liste)
             pr = sum(b.pruefung.aktiv for b in liste)
+            bi = sum(bool(b.bild) for b in liste)
             ttk.Label(f, text=f"Prüfdatum {datum} · {pr} Prüfung(en) · {neu} neue(r) Brunnen · "
-                              f"{ge} geänderte Stammdaten").grid(row=4, column=0, columnspan=3, sticky="w",
+                              f"{ge} geänderte Stammdaten · {bi} Bild(er)").grid(row=4, column=0, columnspan=3, sticky="w",
                                                                  pady=(6, 0))
         else:
             ttk.Label(f, text="Lädt alle Löschbrunnen mit Stammdaten, letzter Prüfung und Mängeln. "
@@ -669,6 +691,13 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
                         kenn = s.kennung
                     log(f"{name}: Stammdaten " + ("angelegt" if neu else "geändert") +
                         ("" if speichern else " (Test, nicht gespeichert)"))
+                if b.bild:
+                    if fid is None:
+                        log(f"{name}: Bild erst möglich, wenn der Brunnen in FeuerON angelegt ist (Test).")
+                    else:
+                        log(f"{name}: " + fo.lade_bild(kenn, fid, Path(b.bild), speichern))
+                        if speichern:
+                            erg["bild"] = True
                 if p.aktiv:
                     if fid is None:
                         log(f"{name}: Prüfung erst möglich, wenn der Brunnen in FeuerON angelegt ist (Test).")
