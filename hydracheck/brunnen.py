@@ -141,20 +141,51 @@ def norm_kennung(k: str) -> str:
     return re.sub(r"\s+", " ", k.strip()).lower()
 
 
-def praefix(kuerzel: str) -> str:
-    """„LB-<Kürzel>-“, ohne Kürzel „LB-“."""
-    return f"LB-{kuerzel}-" if kuerzel else "LB-"
+SCHEMA_STANDARD = "LB-{Kürzel}-{Straße}-{Nr}"
+PLATZHALTER = ("Kürzel", "Straße", "Hausnr", "Ort", "Ortsteil", "Nr")
+_FELD = re.compile(r"\{([^{}]*)\}")
+_NR = "\x00"   # Markierung für die laufende Nummer beim Bilden des Suchmusters
 
 
-def kennung_vorschlag(strasse: str, vorhandene: list[str], kuerzel: str = "") -> str:
-    """LB-<Kürzel>-<Straße>-NN; NN = nächste freie Nummer für diese Straße."""
-    strasse = re.sub(r"\s+", " ", strasse.strip())
-    if not strasse:
+def schema_fehler(schema: str) -> str:
+    """Leer = Schema gültig. Genau ein {Nr} ist Pflicht, damit Vorschläge eindeutig sind."""
+    s = (schema or "").strip()
+    if not s:
+        return "Bitte ein Schema eingeben."
+    if re.sub(_FELD, "", s).count("{") or re.sub(_FELD, "", s).count("}"):
+        return "Geschweifte Klammern bitte nur um Platzhalter, z. B. {Straße}."
+    unbekannt = [f for f in _FELD.findall(s) if f not in PLATZHALTER]
+    if unbekannt:
+        return f"Unbekannter Platzhalter {{{unbekannt[0]}}}. Möglich: " + ", ".join(f"{{{p}}}" for p in PLATZHALTER)
+    if _FELD.findall(s).count("Nr") != 1:
+        return "Das Schema braucht genau einmal {Nr} (laufende Nummer)."
+    return ""
+
+
+def _fuelle(schema: str, werte: dict[str, str], nr: str) -> str:
+    werte = {k: re.sub(r"\s+", " ", (v or "").strip()) for k, v in werte.items()}
+    text = _FELD.sub(lambda m: nr if m.group(1) == "Nr" else werte.get(m.group(1), ""), schema.strip())
+    # leere Platzhalter hinterlassen doppelte oder randständige Trennzeichen: „LB--Weg-01“ → „LB-Weg-01“
+    text = re.sub(r"([-_./ ])\1+", r"\1", text)
+    return text.strip("-_./ ")
+
+
+def kennung_vorschlag(werte: dict[str, str], vorhandene: list[str], schema: str = SCHEMA_STANDARD) -> str:
+    """Kennung nach Schema; {Nr} = höchste vorhandene Nummer mit sonst gleicher Kennung + 1, zweistellig.
+    werte: Kürzel, Straße, Hausnr, Ort, Ortsteil. Leer, wenn das Schema eine fehlende Angabe braucht."""
+    schema = schema or SCHEMA_STANDARD
+    if schema_fehler(schema):
         return ""
-    start = praefix(kuerzel) + strasse
-    muster = re.compile(rf"^{re.escape(start)}-(\d+)$", re.I)
-    nummern = [int(m.group(1)) for k in vorhandene if (m := muster.match(k.strip()))]
-    return f"{start}-{max(nummern, default=0) + 1:02d}"
+    if "{Straße}" in schema and not (werte.get("Straße") or "").strip():
+        return ""
+    muster = re.compile("^" + re.escape(_fuelle(schema, werte, _NR)).replace(re.escape(_NR), r"(\d+)") + "$", re.I)
+    nummern = [int(m.group(1)) for k in vorhandene if (m := muster.match(re.sub(r"\s+", " ", k.strip())))]
+    return _fuelle(schema, werte, f"{max(nummern, default=0) + 1:02d}")
+
+
+def schema_beispiel(schema: str, kuerzel: str = "", ort: str = "", ortsteil: str = "") -> str:
+    return _fuelle(schema or SCHEMA_STANDARD, {"Kürzel": kuerzel, "Straße": "Schulstraße", "Hausnr": "13",
+                                                "Ort": ort or "Musterdorf", "Ortsteil": ortsteil}, "01")
 
 
 def kennung_fehler(kennung: str, andere: list[str]) -> str:

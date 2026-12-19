@@ -449,7 +449,7 @@ class StammDialog(tk.Toplevel):
         kf = ttk.Frame(f)
         ttk.Entry(kf, textvariable=self.v["kennung"], width=36).pack(side="left")
         ttk.Button(kf, text="Vorschlag", command=self._vorschlag).pack(side="left", padx=(4, 0))
-        zeile("Identifikation:", kf, f"Schema {bm.praefix(e.get('kuerzel', ''))}<Straße>-NN, "
+        zeile("Identifikation:", kf, f"Schema {e.get('schema_brunnen') or bm.SCHEMA_STANDARD}, "
                                     f"max. {feueron.MAX_KENNUNG} Zeichen")
         self.lbl_laenge = ttk.Label(f, text="", foreground="#555")
         self.lbl_laenge.grid(row=z, column=1, sticky="w")
@@ -500,7 +500,15 @@ class StammDialog(tk.Toplevel):
                                foreground="#b00" if n > feueron.MAX_KENNUNG else "#555")
 
     def _vorschlag(self) -> None:
-        k = bm.kennung_vorschlag(self.v["strasse"].get(), self._andere(), self.tab.app.einst.get("kuerzel", ""))
+        e = self.tab.app.einst
+        schema = e.get("schema_brunnen") or bm.SCHEMA_STANDARD
+        fehler = bm.schema_fehler(schema)
+        if fehler:
+            messagebox.showerror("Vorschlag", f"Schema in den Einstellungen ungültig: {fehler}", parent=self)
+            return
+        werte = {"Kürzel": e.get("kuerzel", ""), "Straße": self.v["strasse"].get(), "Hausnr": self.v["hausnr"].get(),
+                 "Ort": self.v["ort"].get(), "Ortsteil": self.v["ortsteil"].get()}
+        k = bm.kennung_vorschlag(werte, self._andere(), schema)
         if not k:
             messagebox.showinfo("Vorschlag", "Bitte zuerst Straße oder Lagebezeichnung eintragen.", parent=self)
             return

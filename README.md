@@ -25,7 +25,7 @@ Die ausgefüllten Karten werden im Zielordner gespeichert, die Originale bleiben
 
 Einstellungen werden in `%APPDATA%\HydraCheck\einstellungen.json` gespeichert.
 
-**Einstellungen…** (Menü, beim ersten Start automatisch): Name der eigenen Feuerwehr („Bearbeitet durch“), Gesamtdauer je Karte, Kürzel für die Löschbrunnen-Kennung sowie PLZ/Ort/Ortsteil als Vorgabe für neue Brunnen. Das Programm ist auf keine Ortswehr voreingestellt.
+**Einstellungen…** (Menü, beim ersten Start automatisch): Name der eigenen Feuerwehr („Bearbeitet durch“), Gesamtdauer je Karte, Kürzel und Schema für die Löschbrunnen-Kennung (Standard `LB-{Kürzel}-{Straße}-{Nr}`; Platzhalter `{Kürzel}`, `{Straße}`, `{Hausnr}`, `{Ort}`, `{Ortsteil}`, `{Nr}` – `{Nr}` ist Pflicht, zweistellig, fortlaufend je gleicher übriger Kennung) sowie PLZ/Ort/Ortsteil als Vorgabe für neue Brunnen. Das Programm ist auf keine Ortswehr voreingestellt.
 
 Optional **FeuerON-Anmeldung**: Gemeinde/Stadt (wie auf der Anmeldeseite), Benutzername und Passwort. Benutzername und Passwort liegen verschlüsselt in der Windows-Anmeldeinformationsverwaltung (Eintrag `HydraCheck/FeuerON`, nur für das eigene Windows-Konto), nicht in der Einstellungsdatei. Abwählen löscht den Eintrag. Ohne gespeicherte Daten, oder wenn die automatische Anmeldung nicht klappt, meldet man sich wie bisher selbst im Edge-Fenster an.
 
@@ -47,7 +47,7 @@ Für Löschbrunnen gibt es keine CUN-Karten. Ablauf:
 1. **Aus FeuerON laden…**: alle Löschbrunnen mit Stammdaten, letzter Prüfung und Mängeln. Lokale Prüfungen und neue Brunnen bleiben beim Neuladen erhalten.
 2. Prüfen: Schild, Bügel, Verschluss (in Ordnung / beschädigt / fehlt), liefert Wasser (Ja / sehr schlecht / Nein), Eingangsdruck bei 5 und 8 bar. Bestehende Mängel (alle außer „Erledigt“) bestätigen oder als erledigt markieren, neue Mängel als Freitext.
    „Bestanden“ ist Ja, außer der Brunnen liefert kein oder nur sehr schlecht Wasser (änderbar).
-3. **Neuer Brunnen… / Stammdaten bearbeiten…**: Kennung nach Schema `LB-<Kürzel>-<Straße>-NN` (Vorschlag, max. 35 Zeichen), Koordinaten aus Google-Maps-Link, Wasserlieferung in l/min, optional ein Bild (wird beim Übertragen als Stammdaten-„Bild“ hochgeladen und ersetzt ein vorhandenes). Ob in FeuerON schon ein Bild hinterlegt ist, wird beim Laden abgefragt und angezeigt; vor dem Überschreiben fragt das Programm nach.
+3. **Neuer Brunnen… / Stammdaten bearbeiten…**: Kennung nach dem Schema aus den Einstellungen (Vorschlag, max. 35 Zeichen), Koordinaten aus Google-Maps-Link, Wasserlieferung in l/min, optional ein Bild (wird beim Übertragen als Stammdaten-„Bild“ hochgeladen und ersetzt ein vorhandenes). Ob in FeuerON schon ein Bild hinterlegt ist, wird beim Laden abgefragt und angezeigt; vor dem Überschreiben fragt das Programm nach.
 4. **Nach FeuerON übertragen…**: Brunnen anlegen/ändern, Prüfung, Prüfwerte (PE5/PE8 in bar), neue Mängel (Nummer fortlaufend, Status „Neu gemeldet“), bestehende Mängel auf „Erledigt“ setzen bzw. Vermerk „bestätigt bei Prüfung am …“. „Nur testen“ ist optional (nicht voreingestellt); am Ende meldet ein Fenster „Fertig“ bzw. „Test erfolgreich“.
 
 Die Daten werden laufend in `%APPDATA%\HydraCheck\loeschbrunnen.json` gespeichert (Arbeit ohne Internet möglich). **Liste leeren…** entfernt sie lokal, nicht in FeuerON.

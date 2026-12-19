@@ -34,6 +34,7 @@ STANDARD = {"ordner": "", "ziel": "", "bearbeiter": "", "dauer": "0,7",
             "pruefer": "", "zeit": "12:00",
             # Feuerwehr-spezifisch, über „Einstellungen…“ (beim ersten Start abgefragt)
             "eingerichtet": False, "kuerzel": "", "plz": "", "ort": "", "ortsteil": "",
+            "schema_brunnen": bm.SCHEMA_STANDARD,
             # nur gesetzt, wenn die FeuerON-Zugangsdaten gespeichert sind (siehe zugang.py)
             "organisation": ""}
 
@@ -576,7 +577,8 @@ class EinstellungenDialog(tk.Toplevel):
         e = app.einst
         self.v = {"bearbeiter": tk.StringVar(value=app.var_bearbeiter.get()),
                   "dauer": tk.StringVar(value=app.var_dauer.get()),
-                  **{k: tk.StringVar(value=e.get(k, "")) for k in ("kuerzel", "plz", "ort", "ortsteil")}}
+                  **{k: tk.StringVar(value=e.get(k, "")) for k in ("kuerzel", "plz", "ort", "ortsteil")},
+                  "schema_brunnen": tk.StringVar(value=e.get("schema_brunnen") or bm.SCHEMA_STANDARD)}
         f = ttk.Frame(self, padding=12)
         f.pack(fill="both", expand=True)
         if erststart:
@@ -586,21 +588,36 @@ class EinstellungenDialog(tk.Toplevel):
         zeilen = [
             ("Feuerwehr („Bearbeitet durch“):", "bearbeiter", 32, "z. B. FFW Musterdorf – steht auf den Prüfkarten"),
             ("Gesamtdauer je Karte (h):", "dauer", 6, "Vorgabe für die Prüfkarten"),
-            ("Kürzel für Löschbrunnen:", "kuerzel", 8, ""),
+            ("Kürzel für Löschbrunnen:", "kuerzel", 8, "z. B. MSD – für {Kürzel} im Schema"),
+            ("Schema Löschbrunnen-Kennung:", "schema_brunnen", 32, None),
             ("PLZ (neue Brunnen):", "plz", 8, "Vorgaben für „Neuer Brunnen…“"),
             ("Ort:", "ort", 32, ""),
             ("Ortsteil:", "ortsteil", 32, ""),
         ]
-        for i, (text, key, breite, hinweis) in enumerate(zeilen, start=1):
+        i = 1
+        for text, key, breite, hinweis in zeilen:
             ttk.Label(f, text=text).grid(row=i, column=0, sticky="w", pady=2)
             ttk.Entry(f, textvariable=self.v[key], width=breite).grid(row=i, column=1, sticky="w", pady=2)
             if hinweis:
                 ttk.Label(f, text=hinweis, foreground="#555").grid(row=i, column=2, sticky="w", padx=(6, 0))
-        self.lbl_bsp = ttk.Label(f, text="", foreground="#555")
-        self.lbl_bsp.grid(row=3, column=2, sticky="w", padx=(6, 0))
-        self.v["kuerzel"].trace_add("write", lambda *_: self._beispiel())
+            if key == "schema_brunnen":
+                sf = ttk.Frame(f)
+                sf.grid(row=i, column=2, sticky="w", padx=(6, 0))
+                ttk.Button(sf, text="Standard", command=lambda: self.v["schema_brunnen"].set(bm.SCHEMA_STANDARD)
+                           ).pack(side="left")
+                self.lbl_bsp = ttk.Label(sf, text="", foreground="#555")
+                self.lbl_bsp.pack(side="left", padx=(6, 0))
+                i += 1
+                ttk.Label(f, foreground="#555", justify="left", text=(
+                    "Platzhalter: " + "  ".join(f"{{{p}}}" for p in bm.PLATZHALTER) + "\n"
+                    "{Nr} ist Pflicht: laufende Nummer, zweistellig (01, 02 …), je gleicher übriger Kennung. "
+                    "Leere Angaben fallen samt doppeltem Trennzeichen weg.")
+                          ).grid(row=i, column=1, columnspan=2, sticky="w", pady=(0, 4))
+            i += 1
+        for k in ("kuerzel", "schema_brunnen", "ort", "ortsteil"):
+            self.v[k].trace_add("write", lambda *_: self._beispiel())
         self._beispiel()
-        self._baue_zugang(f, len(zeilen) + 1)
+        self._baue_zugang(f, i)
         u = ttk.Frame(self, padding=(12, 0, 12, 12))
         u.pack(fill="x")
         ttk.Button(u, text="Speichern", command=self._ok).pack(side="right")
@@ -679,8 +696,14 @@ class EinstellungenDialog(tk.Toplevel):
         return True
 
     def _beispiel(self) -> None:
-        k = self.v["kuerzel"].get().strip().upper()
-        self.lbl_bsp.config(text=f"Kennung z. B. {bm.praefix(k)}Schulstraße-01")
+        schema = self.v["schema_brunnen"].get()
+        fehler = bm.schema_fehler(schema)
+        if fehler:
+            self.lbl_bsp.config(text=fehler, foreground="#b00000")
+            return
+        bsp = bm.schema_beispiel(schema, self.v["kuerzel"].get().strip().upper(), self.v["ort"].get().strip(),
+                                 self.v["ortsteil"].get().strip())
+        self.lbl_bsp.config(text=f"z. B. {bsp}", foreground="#555")
 
     def _ok(self) -> None:
         w = {k: v.get().strip() for k, v in self.v.items()}
@@ -691,6 +714,10 @@ class EinstellungenDialog(tk.Toplevel):
         if not re.fullmatch(r"[A-Z0-9ÄÖÜ]{0,8}", w["kuerzel"]):
             messagebox.showerror("Einstellungen", "Kürzel bitte nur aus Buchstaben/Ziffern, höchstens 8 Zeichen.",
                                  parent=self)
+            return
+        fehler = bm.schema_fehler(w["schema_brunnen"])
+        if fehler:
+            messagebox.showerror("Einstellungen", f"Schema Löschbrunnen-Kennung: {fehler}", parent=self)
             return
         if not self._zugang_speichern():
             return
