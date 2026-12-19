@@ -1,6 +1,6 @@
 # HydraCheck – Hydranten- und Löschbrunnenprüfung
 
-Windows-Programm für Feuerwehren, das die jährliche Prüfung von Hydranten und Löschbrunnen erleichtert:
+Programm für Windows und Linux für Feuerwehren, das die jährliche Prüfung von Hydranten und Löschbrunnen erleichtert:
 
 - **Hydranten (Landkreis Celle):** füllt die Hydranten-Prüfkarten des Netzbetreibers CUN (PDF-Formulare) aus und trägt die Prüfungen in **FeuerON** ein.
 - **Löschbrunnen (überall, wo FeuerON genutzt wird):** lädt die Brunnen aus FeuerON, nimmt Prüfung, Mängel und Stammdaten auf und schreibt sie zurück. Dieser Teil hängt nicht von den CUN-Karten ab und funktioniert für jede Organisation in FeuerON.
@@ -78,12 +78,12 @@ Hinweis: FeuerON setzt „Funktionstüchtig“ selbst auf Ja, wenn eine bestande
 
 ## Einstellungen
 
-**Einstellungen…** (Menü, beim ersten Start automatisch), gespeichert in `%APPDATA%\HydraCheck\einstellungen.json`:
+**Einstellungen…** (Menü, beim ersten Start automatisch), gespeichert in `%APPDATA%\HydraCheck\einstellungen.json` (Linux: `~/.config/HydraCheck/einstellungen.json`):
 
 - Name der eigenen Feuerwehr („Bearbeitet durch“) und Gesamtdauer je Karte.
 - Kürzel und Schema für die Löschbrunnen-Kennung. Standard `LB-{Kürzel}-{Straße}-{Nr}`; Platzhalter `{Kürzel}`, `{Straße}`, `{Hausnr}`, `{Ort}`, `{Ortsteil}`, `{Nr}` – `{Nr}` ist Pflicht, zweistellig, fortlaufend je gleicher übriger Kennung.
 - PLZ/Ort/Ortsteil als Vorgabe für neue Brunnen.
-- Optional **FeuerON-Anmeldung**: Gemeinde/Stadt (wie auf der Anmeldeseite), Benutzername und Passwort. Benutzername und Passwort liegen verschlüsselt in der Windows-Anmeldeinformationsverwaltung (Eintrag `HydraCheck/FeuerON`, nur für das eigene Windows-Konto), nicht in der Einstellungsdatei. Abwählen löscht den Eintrag. Ohne gespeicherte Daten, oder wenn die automatische Anmeldung nicht klappt, meldet man sich selbst im Browserfenster an.
+- Optional **FeuerON-Anmeldung**: Gemeinde/Stadt (wie auf der Anmeldeseite), Benutzername und Passwort. Benutzername und Passwort liegen verschlüsselt in der Windows-Anmeldeinformationsverwaltung (Eintrag `HydraCheck/FeuerON`, nur für das eigene Windows-Konto), unter Linux im Schlüsselbund des Systems (GNOME-Schlüsselbund oder KWallet, Dienst `HydraCheck/FeuerON`) – nicht in der Einstellungsdatei. Abwählen löscht den Eintrag. Ohne gespeicherte Daten, oder wenn die automatische Anmeldung nicht klappt, meldet man sich selbst im Browserfenster an.
 
 ## Starten und bauen
 
@@ -102,6 +102,34 @@ pyinstaller --onefile --windowed --collect-all playwright --name HydraCheck main
 ```
 
 Die Datei liegt danach in `dist\HydraCheck.exe`.
+
+### Linux
+
+Getestet wird unter Windows; die Linux-Fassung ist für Ubuntu/Debian und ähnliche Systeme gebaut, aber noch nicht auf einem echten Linux-Desktop ausprobiert.
+
+Benötigt wird ein Browser: Chromium, Google Chrome oder Microsoft Edge, z. B.
+
+```bash
+sudo apt install chromium
+```
+
+**Fertige Datei:** `HydraCheck-linux-x86_64.tar.gz` (unter „Releases“ bzw. aus dem Build unter „Actions“) entpacken und starten:
+
+```bash
+tar -xzf HydraCheck-linux-x86_64.tar.gz
+./HydraCheck
+```
+
+**Aus dem Quellcode** (Python 3.12):
+
+```bash
+sudo apt install python3-tk python3-venv
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+python main.py
+```
+
+Die Linux-Datei baut GitHub Actions (`.github/workflows/build.yml`): von Hand unter **Actions → Build → Run workflow** oder automatisch bei einem Versions-Tag `v…`, dann hängt sie auch am Release. Selbst bauen geht wie unter Windows mit PyInstaller; die Datei liegt dann in `dist/HydraCheck`.
 
 ### Windows-Warnung beim ersten Start
 

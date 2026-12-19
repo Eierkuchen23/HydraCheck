@@ -21,5 +21,6 @@
 
 ## Offen / ungetestet
 
-- [ ] Chromium unter Linux (Programm aus dem Quellcode).
+- [x] Linux: Einstellungen in `~/.config`, Zugangsdaten im Schlüsselbund, Bildfilter, fertige Datei per GitHub Actions.
+- [ ] Linux auf einem echten Desktop testen (Fenster, Schlüsselbund, Browser).
 - [ ] Speichern einer Hydranten-Prüfung mit einem echten Hydranten.

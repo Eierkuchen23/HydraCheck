@@ -27,8 +27,11 @@ logging.getLogger("pypdf").setLevel(logging.ERROR)
 
 AUSGABE_ORDNER = "Ausgefüllt"
 ERGEBNIS_DATEI = "Prüfergebnisse.csv"
-BILDTYPEN = [("Bilder", "*.jpg *.jpeg *.png *.heic *.bmp *.gif *.tif *.tiff"), ("Alle Dateien", "*.*")]
-_APPDATA = Path(os.environ.get("APPDATA", Path.home()))
+BILDTYPEN = hilfe.bildtypen("jpg jpeg png heic bmp gif tif tiff")
+if os.environ.get("APPDATA"):                          # Windows
+    _APPDATA = Path(os.environ["APPDATA"])
+else:                                                  # Linux: ~/.config (XDG)
+    _APPDATA = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
 EINSTELLUNGEN = _APPDATA / "HydraCheck" / "einstellungen.json"
 EINSTELLUNGEN_ALT = _APPDATA / "FeuerOnAbgleich" / "einstellungen.json"   # vor der Umbenennung
 BRUNNEN_DATEI = EINSTELLUNGEN.parent / "loeschbrunnen.json"
@@ -196,7 +199,7 @@ class App(tk.Tk):
         # Rechte Seite: Mängel
         rechts = ttk.Frame(haupt, padding=(8, 0, 0, 0))
         haupt.add(rechts, weight=1)
-        self.lbl_titel = ttk.Label(rechts, text="Kein Hydrant ausgewählt", font=("Segoe UI", 11, "bold"))
+        self.lbl_titel = ttk.Label(rechts, text="Kein Hydrant ausgewählt", font=(hilfe.SCHRIFT, 11, "bold"))
         self.lbl_titel.pack(anchor="w")
         self.lbl_info = ttk.Label(rechts, text="", foreground="#555")
         self.lbl_info.pack(anchor="w", pady=(0, 4))
@@ -696,8 +699,8 @@ class EinstellungenDialog(tk.Toplevel):
         self.ent_passwort = ttk.Entry(z, textvariable=self.var_passwort, width=30, show="•")
         self.ent_passwort.grid(row=3, column=1, sticky="w", pady=2)
         ttk.Label(z, foreground="#555", justify="left", wraplength=560, text=(
-            "Freiwillig. Gespeichert wird verschlüsselt in der Windows-Anmeldeinformationsverwaltung, nur für "
-            "dieses Windows-Konto – nicht in einer Datei des Programms.\n"
+            f"Freiwillig. Gespeichert wird verschlüsselt {zugang.SPEICHERORT} – nicht in einer Datei "
+            "des Programms.\n"
             "Ohne gespeicherte Zugangsdaten, oder wenn die automatische Anmeldung nicht klappt, meldest du dich "
             "wie bisher selbst im Browserfenster an.")).grid(row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
         self._zugang_status()
@@ -822,7 +825,7 @@ class FeuerOnDialog(tk.Toplevel):
         ttk.Label(f, text=info).grid(row=4, column=0, columnspan=3, sticky="w", pady=(6, 0))
         ttk.Label(self, text="Wichtig: Während des Übertragens nicht im Browserfenster klicken oder scrollen – "
                              "das Programm bedient FeuerON selbst.", foreground="#b00000",
-                  font=("Segoe UI", 9, "bold"), wraplength=680, justify="left").pack(anchor="w", padx=8,
+                  font=(hilfe.SCHRIFT, 9, "bold"), wraplength=680, justify="left").pack(anchor="w", padx=8,
                                                                                      pady=(0, 6))
         self._ergebnis = None
 

@@ -15,7 +15,7 @@ from . import feueron, hilfe, zugang
 from .feueron import Stammdaten
 from .hilfe import beschriftung
 
-BILDTYPEN = [("Bilder", "*.jpg *.jpeg *.png *.gif *.bmp"), ("Alle Dateien", "*.*")]
+BILDTYPEN = hilfe.bildtypen("jpg jpeg png gif bmp")
 PE5 = ("Eingangsdruck bei 5 bar Ausgangsdruck", "PE5")
 PE8 = ("Eingangsdruck bei 8 bar Ausgangsdruck", "PE8")
 
@@ -69,7 +69,7 @@ class BrunnenTab(ttk.Frame):
 
         r = ttk.Frame(haupt, padding=(8, 0, 0, 0))
         haupt.add(r, weight=1)
-        self.lbl_titel = ttk.Label(r, text="", font=("Segoe UI", 11, "bold"))
+        self.lbl_titel = ttk.Label(r, text="", font=(hilfe.SCHRIFT, 11, "bold"))
         self.lbl_titel.pack(anchor="w")
         self.lbl_info = ttk.Label(r, text="", foreground="#555", justify="left")
         self.lbl_info.pack(anchor="w", pady=(0, 4))
@@ -643,7 +643,7 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
         vorgang = "Ladens" if modus == "laden" else "Übertragens"
         ttk.Label(self, text=f"Wichtig: Während des {vorgang} nicht im Browserfenster klicken oder scrollen – "
                              "das Programm bedient FeuerON selbst.", foreground="#b00000",
-                  font=("Segoe UI", 9, "bold"), wraplength=560, justify="left").pack(anchor="w", padx=8,
+                  font=(hilfe.SCHRIFT, 9, "bold"), wraplength=560, justify="left").pack(anchor="w", padx=8,
                                                                                      pady=(0, 6))
 
         self.txt = tk.Text(self, height=18, state="disabled", wrap="word")

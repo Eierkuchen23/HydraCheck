@@ -10,10 +10,10 @@ from tkinter import filedialog, messagebox, ttk
 
 from . import brunnen as bm
 from . import fehlende as fm
-from .hilfe import beschriftung
+from .hilfe import beschriftung, bildtypen
 from .pruefkarte import MAENGEL
 
-BILDTYPEN = [("Bilder", "*.jpg *.jpeg *.png *.heic *.bmp *.gif *.tif *.tiff"), ("Alle Dateien", "*.*")]
+BILDTYPEN = bildtypen("jpg jpeg png heic bmp gif tif tiff")
 
 
 class FehlendeDialog(tk.Toplevel):

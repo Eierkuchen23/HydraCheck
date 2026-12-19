@@ -1,6 +1,7 @@
 """Hilfe-Fragezeichen: kleines „?“ neben einer Beschriftung, zeigt beim Überfahren eine Erklärung (Tooltip)."""
 from __future__ import annotations
 
+import sys
 import tkinter as tk
 from tkinter import ttk
 
@@ -8,6 +9,16 @@ from . import FEUERON_GETESTET, FEUERON_GETESTET_AM, __version__
 
 VERZOEGERUNG_MS = 300
 BREITE_PX = 380
+# Schriftfamilie: Windows-Standard, unter Linux die serifenlose Systemschrift (fontconfig-Alias)
+SCHRIFT = "Segoe UI" if sys.platform == "win32" else "sans-serif"
+
+
+def bildtypen(endungen: str) -> list[tuple[str, str]]:
+    """Dateifilter für Bilder. Unter Linux unterscheidet der Dialog Groß-/Kleinschreibung (Handyfotos: .JPG)."""
+    liste = endungen.split()
+    if sys.platform != "win32":
+        liste += [e.upper() for e in liste]
+    return [("Bilder", " ".join(f"*.{e}" for e in liste)), ("Alle Dateien", "*")]
 
 # Texte, die in mehreren Fenstern vorkommen
 INTERVALL = ("Prüfintervall, unter dem die Prüfung in FeuerON eingetragen wird. "
@@ -66,7 +77,7 @@ class Tooltip:
         tw.wm_overrideredirect(True)
         tw.attributes("-topmost", True)
         tk.Label(tw, text=self.text, justify="left", wraplength=BREITE_PX, background="#ffffe0",
-                 relief="solid", borderwidth=1, padx=6, pady=4, font=("Segoe UI", 9)).pack()
+                 relief="solid", borderwidth=1, padx=6, pady=4, font=(SCHRIFT, 9)).pack()
         tw.update_idletasks()
         x = self.widget.winfo_rootx() + self.widget.winfo_width() + 4
         y = self.widget.winfo_rooty() + self.widget.winfo_height() + 2
@@ -87,7 +98,7 @@ class Tooltip:
 
 def fragezeichen(parent: tk.Widget, text: str) -> ttk.Label:
     """Ein „?“-Label mit Tooltip."""
-    lbl = ttk.Label(parent, text="?", foreground="#1a5fb4", font=("Segoe UI", 9, "bold"), cursor="question_arrow")
+    lbl = ttk.Label(parent, text="?", foreground="#1a5fb4", font=(SCHRIFT, 9, "bold"), cursor="question_arrow")
     lbl.tooltip = Tooltip(lbl, text)  # Referenz halten
     return lbl
 

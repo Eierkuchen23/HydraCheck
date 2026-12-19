@@ -1,0 +1,44 @@
+# Baut die fertige Linux-Datei. Start: von Hand (Actions → Build → Run workflow) oder durch ein Versions-Tag (v*).
+# Bei einem Tag wird die Datei zusätzlich an das GitHub-Release angehängt.
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    # ältere Ubuntu-Version: die Datei läuft dann auch auf älteren Linux-Systemen (glibc)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Abhängigkeiten
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Selbsttest
+        run: python -c "import hydracheck.app, hydracheck.zugang, keyring; print('ok')"
+      - name: Bauen
+        run: python -m PyInstaller --noconfirm --onefile --windowed --collect-all playwright --name HydraCheck main.py
+      - name: Packen
+        run: |
+          tar -C dist -czf HydraCheck-linux-x86_64.tar.gz HydraCheck
+          ls -l dist HydraCheck-linux-x86_64.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HydraCheck-linux-x86_64
+          path: HydraCheck-linux-x86_64.tar.gz
+      - name: An Release anhängen
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "HydraCheck $GITHUB_REF_NAME" --notes ""
+          gh release upload "$GITHUB_REF_NAME" HydraCheck-linux-x86_64.tar.gz --clobber

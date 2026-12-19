@@ -1,12 +1,20 @@
-"""FeuerON-Zugangsdaten in der Windows-Anmeldeinformationsverwaltung (optional).
+"""FeuerON-Zugangsdaten im Passwortspeicher des Systems (optional).
 
-Benutzername und Passwort liegen verschlüsselt beim Windows-Konto, nicht in einer Datei des Programms.
+Windows: Anmeldeinformationsverwaltung. Linux: Schlüsselbund über Secret Service (GNOME-Schlüsselbund,
+KWallet) mit dem Paket `keyring`. Benutzername und Passwort liegen verschlüsselt beim Benutzerkonto,
+nicht in einer Datei des Programms.
 """
 from __future__ import annotations
 
 import ctypes
+import json
 import sys
 from ctypes import wintypes
+
+WINDOWS = sys.platform == "win32"
+SPEICHERORT = ("in der Windows-Anmeldeinformationsverwaltung, nur für dieses Windows-Konto" if WINDOWS
+               else "im Schlüsselbund des Systems (z. B. GNOME-Schlüsselbund oder KWallet), nur für dieses Konto")
+_KR_NAME = "zugang"   # Schlüsselbund: ein Eintrag (Dienst ZIEL, Name „zugang“), Inhalt JSON
 
 ZIEL = "HydraCheck/FeuerON"
 _GENERIC, _PERSIST_LOCAL = 1, 2
@@ -23,8 +31,26 @@ class _CRED(ctypes.Structure):
     ]
 
 
+def _schluesselbund():
+    """keyring-Backend (Linux) oder None, wenn kein Schlüsselbund nutzbar ist."""
+    try:
+        import keyring
+        kr = keyring.get_keyring()
+    except Exception:  # noqa: BLE001 – Paket fehlt oder Backend defekt
+        return None
+    return kr if getattr(kr, "priority", 0) > 0 else None
+
+
 def verfuegbar() -> bool:
-    return sys.platform == "win32"
+    return WINDOWS or _schluesselbund() is not None
+
+
+def _kr_aufruf(fn, *args):
+    """Schlüsselbund-Fehler (gesperrt, abgelehnt …) als OSError weitergeben."""
+    try:
+        return fn(*args)
+    except Exception as ex:  # noqa: BLE001 – keyring.errors.* und D-Bus-Fehler
+        raise OSError(f"Schlüsselbund: {ex}") from ex
 
 
 def _api():
@@ -38,8 +64,16 @@ def _api():
 
 def lesen() -> tuple[str, str] | None:
     """(Benutzername, Passwort) oder None, wenn nichts gespeichert ist."""
-    if not verfuegbar():
-        return None
+    if not WINDOWS:
+        kr = _schluesselbund()
+        roh = kr and _kr_aufruf(kr.get_password, ZIEL, _KR_NAME)
+        if not roh:
+            return None
+        try:
+            d = json.loads(roh)
+            return str(d["benutzer"]), str(d["passwort"])
+        except (ValueError, KeyError, TypeError):
+            return None
     a = _api()
     p = ctypes.POINTER(_CRED)()
     if not a.CredReadW(ZIEL, _GENERIC, 0, ctypes.byref(p)):
@@ -73,8 +107,12 @@ def hinweis(daten: tuple | None) -> str:
 
 
 def speichern(benutzer: str, passwort: str) -> None:
-    if not verfuegbar():
-        raise OSError("Nur unter Windows möglich.")
+    if not WINDOWS:
+        kr = _schluesselbund()
+        if kr is None:
+            raise OSError("Kein Schlüsselbund gefunden (Paket „keyring“ und GNOME-Schlüsselbund oder KWallet nötig).")
+        _kr_aufruf(kr.set_password, ZIEL, _KR_NAME, json.dumps({"benutzer": benutzer, "passwort": passwort}))
+        return
     daten = passwort.encode("utf-16-le")
     puffer = (ctypes.c_ubyte * len(daten)).from_buffer_copy(daten) if daten else None
     c = _CRED(Type=_GENERIC, TargetName=ZIEL, Comment="HydraCheck – Anmeldung bei FeuerON",
@@ -86,7 +124,10 @@ def speichern(benutzer: str, passwort: str) -> None:
 
 
 def loeschen() -> None:
-    if not verfuegbar():
+    if not WINDOWS:
+        kr = _schluesselbund()
+        if kr is not None and _kr_aufruf(kr.get_password, ZIEL, _KR_NAME) is not None:
+            _kr_aufruf(kr.delete_password, ZIEL, _KR_NAME)
         return
     if not _api().CredDeleteW(ZIEL, _GENERIC, 0):
         fehler = ctypes.get_last_error()
