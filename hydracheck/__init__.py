@@ -1,6 +1,6 @@
 """HydraCheck – Hydranten- und Löschbrunnenprüfung mit FeuerON."""
 
-__version__ = "0.9.0"
+__version__ = "0.9.1"
 
 # Zuletzt erfolgreich gegen diese FeuerON-Version getestet (bei jedem Test aktualisieren)
 FEUERON_GETESTET = "2026.22.1"
