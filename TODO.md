@@ -10,6 +10,7 @@
 - [ ] **Präzisere Beschreibungen in den Einstellungen** (später).
 - [ ] **Hilfe-Fragezeichen**: kleines „?“ neben Feldern, das beim Überfahren mit der Maus eine längere Erklärung zeigt (Tooltip).
 - [ ] **Hinweis auf getestete FeuerON-Version** (z. B. im README und im Programm, etwa unter „Über“/Einstellungen): zuletzt geprüft mit FeuerON 2026.22.1 (19.12.2026).
+- [ ] **Fehlende Hydranten erfassen**: Hydranten, für die es keine CUN-Prüfkarte gibt, im Programm aufnehmen (z. B. Lage, Durchmesser, Mängel) und die Daten auf den USB-Stick schreiben.
 - [ ] **README aufhübschen**: Hinweis, dass das Programm per „Vibecoding“ mit Claude entstanden ist; Löschbrunnen-Teil ist nicht auf den Landkreis Celle beschränkt.
 
 ## Vor dem Öffentlichmachen des Repos
