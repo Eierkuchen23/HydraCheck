@@ -31,6 +31,40 @@ VERSIONSHINWEIS = (f"Getestet mit FeuerON {FEUERON_GETESTET} (Stand {FEUERON_GET
                    "neuere Version, vorher mit „Nur testen“ prüfen.")
 
 
+def versionsabgleich(aktuell: str, zuletzt: str, getestet: str = FEUERON_GETESTET) -> tuple[bool, bool, list[str]]:
+    """Vergleicht die FeuerON-Version mit der zuletzt gesehenen und der getesteten.
+    Liefert (seit dem letzten Mal aktualisiert, weicht von der getesteten ab, Protokollzeilen)."""
+    if not aktuell:
+        return False, False, ["FeuerON-Version nicht erkannt."]
+    zeilen = [f"FeuerON-Version: {aktuell}"]
+    update = bool(zuletzt) and zuletzt != aktuell
+    if update:
+        zeilen.append(f"FeuerON wurde seit dem letzten Mal aktualisiert ({zuletzt} → {aktuell}).")
+    abweichend = aktuell != getestet
+    if abweichend:
+        zeilen.append(f"HydraCheck ist mit FeuerON {getestet} getestet, nicht mit {aktuell}. "
+                      "Vor dem Speichern mit „Nur testen“ prüfen.")
+    return update, abweichend, zeilen
+
+
+def version_rueckfrage(fenster: tk.Misc, log, einst: dict, speichern_fn, version: str, echt: bool) -> bool:
+    """Schreibt den Versionsabgleich ins Protokoll, merkt sich die Version und fragt vor echtem Speichern nach,
+    wenn FeuerON eine andere als die getestete Version zeigt. False = abbrechen."""
+    from tkinter import messagebox
+    update, abweichend, zeilen = versionsabgleich(version, einst.get("feueron_version", ""))
+    for z in zeilen:
+        log(z)
+    if version:
+        einst["feueron_version"] = version
+        speichern_fn(einst)
+    if echt and abweichend:
+        text = "\n\n".join(zeilen[1:]) + "\n\nTrotzdem jetzt in FeuerON speichern?"
+        return messagebox.askyesno("FeuerON-Version", text, icon="warning", parent=fenster)
+    if update:
+        messagebox.showinfo("FeuerON aktualisiert", "\n\n".join(zeilen[1:]), parent=fenster)
+    return True
+
+
 def ueber_text() -> str:
     return (f"HydraCheck\nVersion {__version__}\n\n"
             f"Getestet mit FeuerON {FEUERON_GETESTET} (Stand {FEUERON_GETESTET_AM}).\n"

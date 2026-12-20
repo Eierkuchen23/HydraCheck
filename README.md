@@ -7,7 +7,7 @@ Programm für Windows und Linux für Feuerwehren, das die jährliche Prüfung vo
 
 Das Programm ist auf keine Ortsfeuerwehr voreingestellt; Name, Kürzel und Vorgaben werden beim ersten Start in den Einstellungen eingetragen. Ein blaues **?** neben einem Feld zeigt beim Überfahren mit der Maus eine Erklärung.
 
-> **Getestet mit FeuerON 2026.22.1** (Stand 19.12.2026). Ändert Dräger die Oberfläche von FeuerON, kann die Übertragung scheitern. Mit „Nur testen“ lässt sich das vorher gefahrlos prüfen. Programmversion und getestete FeuerON-Version stehen auch im Programm unter **Über…**. **Neue Version suchen…** im Menü vergleicht die Programmversion mit dem neuesten Release auf GitHub; nur auf Knopfdruck, ohne dass dabei Daten des Programms übertragen werden.
+> **Getestet mit FeuerON 2026.22.1** (Stand 19.12.2026). Ändert Dräger die Oberfläche von FeuerON, kann die Übertragung scheitern. Mit „Nur testen“ lässt sich das vorher gefahrlos prüfen. Nach der Anmeldung liest HydraCheck die FeuerON-Version aus und schreibt sie ins Protokoll; zeigt FeuerON eine andere als die getestete Version, fragt das Programm vor dem echten Speichern nach. Wurde FeuerON seit dem letzten Lauf aktualisiert, gibt es einen Hinweis. Programmversion und getestete FeuerON-Version stehen auch im Programm unter **Über…**. **Neue Version suchen…** im Menü vergleicht die Programmversion mit dem neuesten Release auf GitHub; nur auf Knopfdruck, ohne dass dabei Daten des Programms übertragen werden.
 
 ## Inhalt
 

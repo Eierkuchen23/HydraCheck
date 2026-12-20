@@ -194,6 +194,18 @@ class FeuerOn:
         return self.page.evaluate("""() =>
             document.querySelector('.uib-menubar__global-functions button small b')?.innerText.trim() || ''""")
 
+    def feueron_version(self) -> str:
+        """Versionsnummer, die FeuerON unten im Menü anzeigt (`#appversion`, z. B. „2026.22.1 (18.12.2026)“);
+        leer, wenn nicht gefunden."""
+        try:
+            el = self.page.locator("#appversion").first
+            el.wait_for(state="attached", timeout=10000)
+            text = f"{el.text_content() or ''} {el.get_attribute('title') or ''}"
+        except Exception:  # noqa: BLE001 – Element fehlt oder Seite noch nicht da
+            return ""
+        m = re.search(r"\d{4}\.\d+\.\d+", text)
+        return m.group(0) if m else ""
+
     def beenden(self) -> None:
         for obj, m in ((self._browser, "close"), (self._pw, "stop")):
             try:

@@ -702,6 +702,13 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
         try:
             fo.start()
             fo.anmelden(self.zugang)
+            # FeuerON-Version prüfen; die Oberfläche entscheidet, ob es weitergeht (Rückfrage vor echtem Speichern)
+            echt = self.modus == "uebertragen" and not args[1]   # args = (liste, test, …) beim Übertragen
+            fertig, antwort = threading.Event(), {}
+            self.q.put(("version", fo.feueron_version(), fertig, antwort, echt))
+            if not fertig.wait(timeout=900) or antwort.get("abbruch"):   # Zeitablauf: Fenster wurde geschlossen
+                log("Abgebrochen – nichts übertragen.")
+                return
             funktion(fo, log, *args)
         except Exception as ex:  # noqa: BLE001
             log(f"Abbruch: {ex}")
@@ -817,12 +824,23 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
         else:
             messagebox.showinfo("Fertig", f"Fertig – {ok} Löschbrunnen in FeuerON gespeichert.", parent=self)
 
+    def _version(self, version: str, fertig: threading.Event, antwort: dict, echt: bool) -> None:
+        from .app import speichere_einstellungen   # hier, weil app.py dieses Modul importiert
+        try:
+            if not hilfe.version_rueckfrage(self, self._log, self.tab.app.einst, speichere_einstellungen, version,
+                                            echt):
+                antwort["abbruch"] = True
+        finally:
+            fertig.set()
+
     def _abholen(self) -> None:
         try:
             while True:
                 art, *daten = self.q.get_nowait()
                 if art == "log":
                     self._log(daten[0])
+                elif art == "version":
+                    self._version(*daten)
                 elif art == "geladen":
                     self.tab.geladen(daten[0])
                 elif art == "ok":

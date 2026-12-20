@@ -939,6 +939,12 @@ class FeuerOnDialog(tk.Toplevel):
         try:
             fo.start()
             fo.anmelden(self.zugang)
+            # FeuerON-Version prüfen; die Oberfläche entscheidet, ob es weitergeht (Rückfrage vor echtem Speichern)
+            fertig, antwort = threading.Event(), {}
+            self.q.put(("version", fo.feueron_version(), fertig, antwort, not test))
+            if not fertig.wait(timeout=900) or antwort.get("abbruch"):   # Zeitablauf: Fenster wurde geschlossen
+                log("Abgebrochen – nichts übertragen.")
+                return
             pruefer = next((e.pruefer for _, e in eintraege if e.pruefer), "") or fo.kontoname()
             log(f"Prüfer: {pruefer or '(leer)'}")
             for h, e in eintraege:
@@ -979,13 +985,24 @@ class FeuerOnDialog(tk.Toplevel):
         else:
             messagebox.showinfo("Fertig", f"Fertig – {ok} Prüfung(en) in FeuerON übertragen.", parent=self)
 
+    def _version(self, version: str, fertig: threading.Event, antwort: dict, echt: bool) -> None:
+        try:
+            if not hilfe.version_rueckfrage(self, self._log, self.app.einst, speichere_einstellungen, version, echt):
+                antwort["abbruch"] = True
+        finally:
+            fertig.set()
+
     def _abholen(self) -> None:
         try:
             while True:
-                art, text = self.q.get_nowait()
+                art, *daten = self.q.get_nowait()
                 if art == "ergebnis":
-                    self._ergebnis = text
+                    self._ergebnis = daten[0]
                     continue
+                if art == "version":
+                    self._version(*daten)
+                    continue
+                text = daten[0]
                 self._log(text)
                 if art == "ende":
                     self.laeuft = False
