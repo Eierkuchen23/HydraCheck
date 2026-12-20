@@ -148,7 +148,7 @@ Selbst bauen geht wie unter Windows mit PyInstaller; die Datei liegt dann in `di
 
 ### Windows-Warnung beim ersten Start
 
-Die exe ist nicht digital signiert. Windows zeigt deshalb beim ersten Start „Der Computer wurde durch Windows geschützt“ (Microsoft Defender SmartScreen). Starten über **Weitere Informationen → Trotzdem ausführen**. Die Warnung erscheint nur, weil kein Signaturzertifikat verwendet wird; die exe lässt sich jederzeit selbst aus dem Quellcode bauen (siehe oben). Eine Signierung ist geplant (siehe [Code signing policy](#code-signing-policy)).
+Die exe ist nicht digital signiert. Windows zeigt deshalb beim ersten Start „Der Computer wurde durch Windows geschützt“ (Microsoft Defender SmartScreen). Starten über **Weitere Informationen → Trotzdem ausführen**. Die Warnung erscheint nur, weil kein Signaturzertifikat verwendet wird; die exe lässt sich jederzeit selbst aus dem Quellcode bauen (siehe oben). Eine spätere Signierung ist möglich (siehe [Code signing policy](#code-signing-policy)).
 
 ### Noch nicht getestet
 
@@ -156,7 +156,7 @@ Die exe ist nicht digital signiert. Windows zeigt deshalb beim ersten Start „D
 
 ## Code signing policy
 
-Die Programmdateien entstehen ausschließlich automatisch mit GitHub Actions aus dem Quellcode dieses Repositorys ([`.github/workflows/build.yml`](.github/workflows/build.yml)); Build-Skripte gehören zum Quellcode. Für die Windows-exe wird eine kostenlose Signierung über SignPath.io mit einem Zertifikat der SignPath Foundation beantragt. Bis zur Zusage ist die exe nicht signiert.
+Die Programmdateien entstehen ausschließlich automatisch mit GitHub Actions aus dem Quellcode dieses Repositorys ([`.github/workflows/build.yml`](.github/workflows/build.yml)); Build-Skripte gehören zum Quellcode. Die Windows-exe ist derzeit nicht signiert. Ein erster Antrag auf kostenlose Signierung über die SignPath Foundation wurde im Dezember 2026 abgelehnt, weil das Projekt noch zu wenig bekannt ist; ein neuer Antrag ist später möglich. Die folgenden Regeln gelten für den Fall einer Signierung.
 
 Rollen:
 
