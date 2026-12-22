@@ -17,7 +17,7 @@ Das Programm ist auf keine Ortsfeuerwehr voreingestellt; Name, Kürzel und Vorga
 - [Reiter „Löschbrunnen“](#reiter-löschbrunnen)
 - [Einstellungen](#einstellungen)
 - [Starten und bauen](#starten-und-bauen)
-- [Code signing policy](#code-signing-policy)
+- [Datenschutz](#datenschutz)
 - [Entstehung](#entstehung)
 - [Lizenz](#lizenz)
 
@@ -44,7 +44,7 @@ Die ausgefüllten Karten werden im Zielordner gespeichert, die Originale bleiben
 
 Für Hydranten, die vor Ort gefunden werden, aber keine CUN-Prüfkarte haben: **Fehlende Hydranten…**
 
-- **Neu… / Bearbeiten…**: Lage (Straße, Hausnummer, Ort, Lagebeschreibung, Koordinaten aus Google-Maps-Link), Art (Unter-/Überflurhydrant), Nennweite, Angaben vom Hinweisschild, Mängel (dieselbe Liste wie auf den Karten), Bemerkung und Fotos.
+- **Neu… / Bearbeiten…**: Lage (Straße, Hausnummer, Ort, Lagebeschreibung, Koordinaten per Klick auf eine Karte oder aus einem Google-Maps-Link), Art (Unter-/Überflurhydrant), Nennweite, Angaben vom Hinweisschild, Mängel (dieselbe Liste wie auf den Karten), Bemerkung und Fotos.
 - Jeder Eintrag bekommt eine laufende Nummer, die auch nach dem Löschen anderer Einträge nicht neu vergeben wird.
 - **Excel schreiben…**: erstellt eine Excel-Liste für den Netzbetreiber CUN (z. B. auf dem USB-Stick) und kopiert die Fotos in denselben Ordner, benannt wie `Fehlender_Hydrant_01_Hauptstraße_12_1.jpg`. Die Liste enthält einen Google-Maps-Link je Hydrant.
 
@@ -55,7 +55,8 @@ Die Einträge werden in `%APPDATA%\HydraCheck\fehlende_hydranten.json` gespeiche
 Nach dem Erstellen der Karten: **Nach FeuerON übertragen…**
 
 - Es öffnet sich ein Browserfenster: Microsoft Edge, sonst Google Chrome, sonst ein installiertes Chromium (Linux: `chromium`/`chromium-browser` im PATH). Dort selbst anmelden, oder das Programm meldet sich mit den unter „Einstellungen…“ gespeicherten Zugangsdaten an.
-- Während der Übertragung nicht im Browserfenster klicken oder scrollen – das Programm bedient FeuerON selbst.
+- **Browser unsichtbar im Hintergrund** (Häkchen unten im Übertragungsfenster, auch bei den Löschbrunnen): Mit gespeicherten Zugangsdaten läuft der Browser ohne Fenster, der Fortschritt steht im Protokoll. Ist es aus, sieht man FeuerON beim Arbeiten zu. Ohne gespeicherte Zugangsdaten ist der Browser immer sichtbar, weil man sich dann selbst anmeldet; schlägt die automatische Anmeldung im unsichtbaren Modus fehl, bricht das Programm mit einem Hinweis ab.
+- Bei sichtbarem Browser während der Übertragung nicht im Browserfenster klicken oder scrollen – das Programm bedient FeuerON selbst.
 - Einstellbar: Intervall (Standard: Jährliche Überprüfung), Prüfer (leer = Name des FeuerON-Kontos, max. 25 Zeichen), Uhrzeit (Pflichtfeld, Standard 12:00).
 - „Nur testen“ (optional) füllt die Formulare aus und bricht ohne Speichern ab.
 - „Prüfung bestanden“ entspricht „Hydrant in Ordnung“. Bei „nicht in Ordnung“ wird am Hydranten „Funktionstüchtig“ entfernt.
@@ -70,8 +71,8 @@ Für Löschbrunnen gibt es keine CUN-Karten; alles läuft über FeuerON. Ablauf:
 1. **Aus FeuerON laden…**: alle Löschbrunnen mit Stammdaten, letzter Prüfung und Mängeln. Lokale Prüfungen und neue Brunnen bleiben beim Neuladen erhalten.
 2. Prüfen: Schild, Bügel, Verschluss (in Ordnung / beschädigt / fehlt), liefert Wasser (Ja / sehr schlecht / Nein), Eingangsdruck bei 5 und 8 bar. Bestehende Mängel (alle außer „Erledigt“) bestätigen oder als erledigt markieren, neue Mängel als Freitext.
    „Bestanden“ ist Ja, außer der Brunnen liefert kein oder nur sehr schlecht Wasser (änderbar).
-3. **Neuer Brunnen… / Stammdaten bearbeiten…**: Kennung nach dem Schema aus den Einstellungen (Vorschlag, max. 35 Zeichen), Koordinaten aus Google-Maps-Link, Wasserlieferung in l/min, optional ein Bild (wird beim Übertragen als Stammdaten-„Bild“ hochgeladen und ersetzt ein vorhandenes). Ob in FeuerON schon ein Bild hinterlegt ist, wird beim Laden abgefragt und angezeigt; vor dem Überschreiben fragt das Programm nach.
-4. **Nach FeuerON übertragen…**: Brunnen anlegen/ändern, Prüfung, Prüfwerte (PE5/PE8 in bar), neue Mängel (Nummer fortlaufend, Status „Neu gemeldet“), bestehende Mängel auf „Erledigt“ setzen bzw. Vermerk „bestätigt bei Prüfung am …“. „Nur testen“ ist optional (nicht voreingestellt); am Ende meldet ein Fenster „Fertig“, „Test erfolgreich“ oder „Fertig mit Fehlern“. Während des Ladens und Übertragens nicht im Browserfenster klicken oder scrollen – das Programm bedient FeuerON selbst.
+3. **Neuer Brunnen… / Stammdaten bearbeiten…**: Kennung nach dem Schema aus den Einstellungen (Vorschlag, max. 35 Zeichen), Koordinaten per Klick auf eine Karte (**Karte…**, OpenStreetMap: ziehen verschiebt, Mausrad zoomt, Klick setzt den Punkt; optional Häkchen „Wasserentnahmestellen aus OpenStreetMap“ – Hydranten, Löschbrunnen, Saugstellen, Behälter und Löschteiche ab Zoomstufe 14, ein Klick auf ein Symbol übernimmt dessen Lage; angezeigt wird nur, was in OpenStreetMap eingetragen ist) oder aus einem Google-Maps-Link, Wasserlieferung in l/min, optional ein Bild (wird beim Übertragen als Stammdaten-„Bild“ hochgeladen und ersetzt ein vorhandenes). Ob in FeuerON schon ein Bild hinterlegt ist, wird beim Laden abgefragt und angezeigt; vor dem Überschreiben fragt das Programm nach.
+4. **Nach FeuerON übertragen…**: Brunnen anlegen/ändern, Prüfung, Prüfwerte (PE5/PE8 in bar), neue Mängel (Nummer fortlaufend, Status „Neu gemeldet“), bestehende Mängel auf „Erledigt“ setzen bzw. Vermerk „bestätigt bei Prüfung am …“. „Nur testen“ ist optional (nicht voreingestellt); am Ende meldet ein Fenster „Fertig“, „Test erfolgreich“ oder „Fertig mit Fehlern“. Bei sichtbarem Browser während des Ladens und Übertragens nicht im Browserfenster klicken oder scrollen – das Programm bedient FeuerON selbst.
 
 Die Daten werden laufend in `%APPDATA%\HydraCheck\loeschbrunnen.json` gespeichert (Arbeit ohne Internet möglich). **Liste leeren…** entfernt sie lokal, nicht in FeuerON.
 
@@ -148,24 +149,15 @@ Selbst bauen geht wie unter Windows mit PyInstaller; die Datei liegt dann in `di
 
 ### Windows-Warnung beim ersten Start
 
-Die exe ist nicht digital signiert. Windows zeigt deshalb beim ersten Start „Der Computer wurde durch Windows geschützt“ (Microsoft Defender SmartScreen). Starten über **Weitere Informationen → Trotzdem ausführen**. Die Warnung erscheint nur, weil kein Signaturzertifikat verwendet wird; die exe lässt sich jederzeit selbst aus dem Quellcode bauen (siehe oben). Eine spätere Signierung ist möglich (siehe [Code signing policy](#code-signing-policy)).
+Die exe ist nicht digital signiert. Windows zeigt deshalb beim ersten Start „Der Computer wurde durch Windows geschützt“ (Microsoft Defender SmartScreen). Starten über **Weitere Informationen → Trotzdem ausführen**. Die Warnung erscheint nur, weil kein Signaturzertifikat verwendet wird; die exe lässt sich jederzeit selbst aus dem Quellcode bauen (siehe oben).
 
 ### Noch nicht getestet
 
 - Hydranten: Speichern in FeuerON noch nicht mit einem echten Hydranten getestet (der gleiche Code ist am Testbrunnen erfolgreich gelaufen).
 
-## Code signing policy
+## Datenschutz
 
-Die Programmdateien entstehen ausschließlich automatisch mit GitHub Actions aus dem Quellcode dieses Repositorys ([`.github/workflows/build.yml`](.github/workflows/build.yml)); Build-Skripte gehören zum Quellcode. Die Windows-exe ist derzeit nicht signiert. Ein erster Antrag auf kostenlose Signierung über die SignPath Foundation wurde im Dezember 2026 abgelehnt, weil das Projekt noch zu wenig bekannt ist; ein neuer Antrag ist später möglich. Die folgenden Regeln gelten für den Fall einer Signierung.
-
-Rollen:
-
-- Committer und Reviewer: [Eierkuchen23](https://github.com/Eierkuchen23)
-- Approver: [Eierkuchen23](https://github.com/Eierkuchen23)
-
-Änderungen von anderen (Pull Requests) werden vor der Übernahme geprüft. Jedes Release wird vor dem Signieren von Hand freigegeben. Alle Beteiligten nutzen Zwei-Faktor-Anmeldung.
-
-Datenschutz: This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. HydraCheck überträgt nur auf ausdrückliche Anforderung: Anmeldung und Übertragung an FeuerON im geöffneten Browserfenster sowie die Abfrage der neuesten Version bei GitHub über „Neue Version suchen…“.
+HydraCheck überträgt nur auf ausdrückliche Anforderung: Anmeldung und Übertragung an FeuerON über den Browser sowie die Abfrage der neuesten Version bei GitHub über „Neue Version suchen…“. Beim Öffnen der Karte (**Karte…**) lädt das Programm Kartenkacheln von OpenStreetMap (tile.openstreetmap.org); dabei werden nur die angezeigten Kartenausschnitte abgefragt, keine Daten des Programms. Kacheln werden bis zu 7 Tage im Einstellungsordner zwischengespeichert (`kacheln`). Ist das Häkchen „Wasserentnahmestellen“ gesetzt, fragt das Programm diese für den sichtbaren Ausschnitt beim freien Overpass-Server ovp.dresel.systems ab (OpenStreetMap-Daten, ODbL) und speichert sie ebenfalls 7 Tage (`wasserstellen`).
 
 ## Entstehung
 

@@ -100,8 +100,8 @@ def fuer_anmeldung(organisation: str) -> tuple[str, str, str] | None:
 def hinweis(daten: tuple | None) -> str:
     """Hinweis für die FeuerON-Fenster."""
     if daten:
-        return ("Nach dem Start öffnet sich ein Browserfenster. Das Programm meldet sich mit den gespeicherten "
-                "Zugangsdaten an – klappt das nicht, dort selbst bei FeuerON anmelden.")
+        return ("Das Programm meldet sich mit den gespeicherten Zugangsdaten bei FeuerON an. Ist „Browser unsichtbar“ "
+                "abgeschaltet, öffnet sich ein Browserfenster – klappt die Anmeldung nicht, dort selbst anmelden.")
     return ("Nach dem Start öffnet sich ein Browserfenster. Dort selbst bei FeuerON anmelden "
             "(Zugangsdaten lassen sich optional unter „Einstellungen…“ speichern).")
 

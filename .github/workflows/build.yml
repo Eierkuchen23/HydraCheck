@@ -89,11 +89,6 @@ jobs:
         run: |
           ls -l dateien
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            # Hinweis auf die Code signing policy (verlangt von SignPath) + automatisch erzeugte Änderungsliste
-            aenderungen=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$GITHUB_REF_NAME" --jq .body)
-            printf '%s\n\n%s\n' \
-              "Code signing policy: https://github.com/$GITHUB_REPOSITORY#code-signing-policy" \
-              "$aenderungen" > notizen.md
-            gh release create "$GITHUB_REF_NAME" --title "HydraCheck $GITHUB_REF_NAME" --notes-file notizen.md
+            gh release create "$GITHUB_REF_NAME" --title "HydraCheck $GITHUB_REF_NAME" --generate-notes
           fi
           gh release upload "$GITHUB_REF_NAME" dateien/HydraCheck.exe dateien/HydraCheck-linux-x86_64.tar.gz --clobber

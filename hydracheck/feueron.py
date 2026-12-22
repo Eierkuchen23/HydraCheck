@@ -120,24 +120,27 @@ class FeuerOn:
     def __init__(self, log: Callable[[str], None] = print) -> None:
         self.log = log
         self._pw = self._browser = self.page = None
+        self.unsichtbar = False
         self._ids: dict[str, str] | None = None
 
     # ---------- Sitzung ----------
-    def start(self) -> None:
+    def start(self, unsichtbar: bool = False) -> None:
+        """Startet den Browser; `unsichtbar` = ohne Fenster (nur sinnvoll mit gespeicherten Zugangsdaten)."""
         from playwright.sync_api import sync_playwright
         self._pw = sync_playwright().start()
         versuche = [("Edge", {"channel": "msedge"}), ("Chrome", {"channel": "chrome"})]
         versuche += [("Chromium", {"executable_path": p}) for p in _chromium_pfade()]
         for name, art in versuche:
             try:
-                self._browser = self._pw.chromium.launch(headless=False, **art)
-                self.log(f"Browser: {name}")
+                self._browser = self._pw.chromium.launch(headless=unsichtbar, **art)
+                self.log(f"Browser: {name}" + (" (unsichtbar im Hintergrund)" if unsichtbar else ""))
                 break
             except Exception:  # noqa: BLE001 – nicht installiert: nächsten versuchen
                 continue
         else:
             raise FeuerOnFehler("Kein passender Browser gefunden. Bitte Microsoft Edge, Google Chrome "
                                 "oder Chromium installieren.")
+        self.unsichtbar = unsichtbar
         self.page = self._browser.new_page(viewport={"width": 1280, "height": 900})
         self.page.set_default_timeout(20000)
 
@@ -178,6 +181,10 @@ class FeuerOn:
                         raise FeuerOnFehler("Keine Anmeldung: Browserfenster wurde geschlossen.") from None
                     self.log("Automatische Anmeldung hat nicht geklappt (Zugangsdaten unter „Einstellungen…“ prüfen).")
         if not angemeldet(self.page.url):
+            if self.unsichtbar:
+                raise FeuerOnFehler("Automatische Anmeldung fehlgeschlagen. Ohne sichtbares Browserfenster ist keine "
+                                    "Anmeldung von Hand möglich – Zugangsdaten prüfen oder „Browser unsichtbar“ "
+                                    "abschalten.")
             self.log("Bitte im Browserfenster bei FeuerON anmelden …")
         try:
             self.page.wait_for_url(angemeldet, timeout=warte_sekunden * 1000)

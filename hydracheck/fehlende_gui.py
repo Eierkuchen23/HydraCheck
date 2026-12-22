@@ -10,6 +10,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from . import brunnen as bm
 from . import fehlende as fm
+from . import karte
 from .hilfe import beschriftung, bildtypen
 from .pruefkarte import MAENGEL
 
@@ -189,10 +190,12 @@ class ErfassenDialog(tk.Toplevel):
         lf = ttk.Frame(f)
         ttk.Entry(lf, textvariable=self.var_link, width=36).pack(side="left", fill="x", expand=True)
         ttk.Button(lf, text="Übernehmen", command=self._link).pack(side="left", padx=(4, 0))
+        ttk.Button(lf, text="Karte…", command=self._karte).pack(side="left", padx=(4, 0))
         zeile("Google-Maps-Link:", lf, "langen Link oder „Breite, Länge“",
               "Hydrant in Google Maps anklicken, den langen Link aus der Adresszeile des Browsers kopieren und hier "
               "einfügen; „Übernehmen“ trägt Breiten- und Längengrad ein. Kurzlinks (maps.app.goo.gl) enthalten "
-              "keine Koordinaten. Alternativ in Google Maps rechtsklicken und die Koordinaten einfügen.")
+              "keine Koordinaten. Alternativ in Google Maps rechtsklicken und die Koordinaten einfügen. Einfacher: "
+              "„Karte…“ öffnet eine Karte (OpenStreetMap), ein Klick setzt den Punkt.")
         zeile("Breitengrad:", ttk.Entry(f, textvariable=self.v["lat"], width=14), "z. B. 52.123456")
         zeile("Längengrad:", ttk.Entry(f, textvariable=self.v["lon"], width=14), "z. B. 10.123456")
         zeile("Art:", ttk.Combobox(f, textvariable=self.v["art"], values=fm.ARTEN, state="readonly", width=20))
@@ -242,6 +245,15 @@ class ErfassenDialog(tk.Toplevel):
             return
         self.v["lat"].set(k[0])
         self.v["lon"].set(k[1])
+
+    def _karte(self) -> None:
+        m = karte.mitte((x.lat, x.lon) for x in self.liste.liste)
+        k = karte.waehlen(self, self.v["lat"].get(), self.v["lon"].get(), self.liste.app.einst, m)
+        from .app import speichere_einstellungen   # hier, weil app.py dieses Modul importiert
+        speichere_einstellungen(self.liste.app.einst)            # zuletzt gezeigte Kartenansicht merken
+        if k:
+            self.v["lat"].set(k[0])
+            self.v["lon"].set(k[1])
 
     def _bild_neu(self) -> None:
         for d in filedialog.askopenfilenames(parent=self, title="Fotos zum Hydranten auswählen", filetypes=BILDTYPEN):

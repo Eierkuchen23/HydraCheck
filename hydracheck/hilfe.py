@@ -65,6 +65,23 @@ def version_rueckfrage(fenster: tk.Misc, log, einst: dict, speichern_fn, version
     return True
 
 
+BROWSER_UNSICHTBAR = ("Der Browser läuft ohne Fenster im Hintergrund; der Fortschritt steht im Protokoll. Geht nur mit "
+                      "gespeicherten Zugangsdaten (Einstellungen…), weil man sich ohne Fenster nicht selbst anmelden "
+                      "kann. Abschalten, um FeuerON beim Arbeiten zuzusehen.")
+
+
+def browser_option(parent: tk.Widget, einst: dict, zugang) -> tuple[ttk.Frame, tk.BooleanVar]:
+    """Häkchen „Browser unsichtbar“; nur wählbar mit gespeicherten Zugangsdaten. Liefert (Rahmen, Variable)."""
+    var = tk.BooleanVar(value=bool(zugang) and einst.get("browser_unsichtbar", True))
+    f = ttk.Frame(parent)
+    cb = ttk.Checkbutton(f, text="Browser unsichtbar im Hintergrund", variable=var)
+    cb.pack(side="left")
+    if not zugang:
+        cb.state(["disabled"])
+    fragezeichen(f, BROWSER_UNSICHTBAR).pack(side="left", padx=(3, 0))
+    return f, var
+
+
 def ueber_text() -> str:
     return (f"HydraCheck\nVersion {__version__}\n\n"
             f"Getestet mit FeuerON {FEUERON_GETESTET} (Stand {FEUERON_GETESTET_AM}).\n"

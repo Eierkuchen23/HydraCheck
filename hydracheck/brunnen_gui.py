@@ -11,7 +11,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from . import brunnen as bm
-from . import feueron, hilfe, zugang
+from . import feueron, hilfe, karte, zugang
 from .feueron import Stammdaten
 from .hilfe import beschriftung
 
@@ -476,11 +476,12 @@ class StammDialog(tk.Toplevel):
         lf = ttk.Frame(f)
         ttk.Entry(lf, textvariable=self.var_link, width=36).pack(side="left", fill="x", expand=True)
         ttk.Button(lf, text="Übernehmen", command=self._link).pack(side="left", padx=(4, 0))
+        ttk.Button(lf, text="Karte…", command=self._karte).pack(side="left", padx=(4, 0))
         zeile("Google-Maps-Link:", lf, "langen Link aus der Adresszeile einfügen",
               "Brunnen in Google Maps anklicken, den langen Link aus der Adresszeile des Browsers kopieren und hier "
               "einfügen; „Übernehmen“ trägt Breiten- und Längengrad ein. Kurzlinks (maps.app.goo.gl) enthalten "
               "keine Koordinaten. Alternativ in Google Maps rechtsklicken und die Koordinaten „Breite, Länge“ "
-              "einfügen.")
+              "einfügen. Einfacher: „Karte…“ öffnet eine Karte (OpenStreetMap), ein Klick setzt den Punkt.")
         zeile("Breitengrad:", ttk.Entry(f, textvariable=self.v["lat"], width=14), "z. B. 52.123456")
         zeile("Längengrad:", ttk.Entry(f, textvariable=self.v["lon"], width=14), "z. B. 10.123456")
         self.txt_lage = tk.Text(f, height=3, width=44, wrap="word")
@@ -547,6 +548,15 @@ class StammDialog(tk.Toplevel):
             return
         self.v["lat"].set(k[0])
         self.v["lon"].set(k[1])
+
+    def _karte(self) -> None:
+        m = karte.mitte((b.stamm.lat, b.stamm.lon) for b in self.tab.brunnen)
+        k = karte.waehlen(self, self.v["lat"].get(), self.v["lon"].get(), self.tab.app.einst, m)
+        from .app import speichere_einstellungen   # hier, weil app.py dieses Modul importiert
+        speichere_einstellungen(self.tab.app.einst)            # zuletzt gezeigte Kartenansicht merken
+        if k:
+            self.v["lat"].set(k[0])
+            self.v["lon"].set(k[1])
 
     def _bild_waehlen(self) -> None:
         alt = self.var_bild.get()
@@ -641,7 +651,7 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
             ttk.Label(f, text="Lädt alle Löschbrunnen mit Stammdaten, letzter Prüfung und Mängeln. "
                               "Lokale Prüfungen und neue Brunnen bleiben erhalten.").pack(anchor="w")
         vorgang = "Ladens" if modus == "laden" else "Übertragens"
-        ttk.Label(self, text=f"Wichtig: Während des {vorgang} nicht im Browserfenster klicken oder scrollen – "
+        ttk.Label(self, text=f"Wichtig: Bei sichtbarem Browser während des {vorgang} nicht im Browserfenster klicken oder scrollen – "
                              "das Programm bedient FeuerON selbst.", foreground="#b00000",
                   font=(hilfe.SCHRIFT, 9, "bold"), wraplength=560, justify="left").pack(anchor="w", padx=8,
                                                                                      pady=(0, 6))
@@ -650,11 +660,12 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
         self.txt.pack(fill="both", expand=True, padx=8)
         u = ttk.Frame(self, padding=8)
         u.pack(fill="x")
-        self.btn = ttk.Button(u, text="Browser öffnen und " + ("laden" if modus == "laden" else "übertragen"),
-                              command=self._start)
+        self.btn = ttk.Button(u, text="Laden" if modus == "laden" else "Übertragen", command=self._start)
         self.btn.pack(side="right")
         self.protocol("WM_DELETE_WINDOW", self._schliessen)
         self.zugang = zugang.fuer_anmeldung(app.einst.get("organisation", ""))
+        bo, self.var_unsichtbar = hilfe.browser_option(u, app.einst, self.zugang)
+        bo.pack(side="left")
         self._log(zugang.hinweis(self.zugang))
         self._log(hilfe.VERSIONSHINWEIS)
 
@@ -691,6 +702,9 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
                                           self.var_zeit.get().strip(), self.var_pruefer.get().strip()))
         else:
             arbeit = (self._laden, ())
+        if self.zugang:
+            self.tab.app.einst["browser_unsichtbar"] = self.var_unsichtbar.get()
+        self.unsichtbar = bool(self.zugang) and self.var_unsichtbar.get()
         self.btn.state(["disabled"])
         self.laeuft = True
         threading.Thread(target=self._lauf, args=arbeit, daemon=True).start()
@@ -700,7 +714,7 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
         log = lambda t: self.q.put(("log", t))  # noqa: E731
         fo = feueron.FeuerOn(log)
         try:
-            fo.start()
+            fo.start(self.unsichtbar)
             fo.anmelden(self.zugang)
             # FeuerON-Version prüfen; die Oberfläche entscheidet, ob es weitergeht (Rückfrage vor echtem Speichern)
             echt = self.modus == "uebertragen" and not args[1]   # args = (liste, test, …) beim Übertragen

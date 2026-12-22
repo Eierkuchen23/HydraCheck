@@ -862,7 +862,7 @@ class FeuerOnDialog(tk.Toplevel):
         if ohne:
             info += f" · {len(ohne)} ohne Hydrantennummer in der Bemerkung (ausgelassen)"
         ttk.Label(f, text=info).grid(row=4, column=0, columnspan=3, sticky="w", pady=(6, 0))
-        ttk.Label(self, text="Wichtig: Während des Übertragens nicht im Browserfenster klicken oder scrollen – "
+        ttk.Label(self, text="Wichtig: Bei sichtbarem Browser während des Übertragens nicht im Browserfenster klicken oder scrollen – "
                              "das Programm bedient FeuerON selbst.", foreground="#b00000",
                   font=(hilfe.SCHRIFT, 9, "bold"), wraplength=680, justify="left").pack(anchor="w", padx=8,
                                                                                      pady=(0, 6))
@@ -872,10 +872,12 @@ class FeuerOnDialog(tk.Toplevel):
         self.txt.pack(fill="both", expand=True, padx=8)
         u = ttk.Frame(self, padding=8)
         u.pack(fill="x")
-        self.btn = ttk.Button(u, text="Browser öffnen und übertragen", command=self._start)
+        self.btn = ttk.Button(u, text="Übertragen", command=self._start)
         self.btn.pack(side="right")
         self.protocol("WM_DELETE_WINDOW", self._schliessen)
         self.zugang = zugang.fuer_anmeldung(app.einst.get("organisation", ""))
+        bo, self.var_unsichtbar = hilfe.browser_option(u, app.einst, self.zugang)
+        bo.pack(side="left")
         self._log(zugang.hinweis(self.zugang))
         self._log(hilfe.VERSIONSHINWEIS)
 
@@ -926,6 +928,9 @@ class FeuerOnDialog(tk.Toplevel):
         self.app.einst["intervall"] = self.var_intervall.get()
         self.app.einst["zeit"] = self.var_zeit.get().strip()
         self.app.einst["pruefer"] = self.var_pruefer.get().strip()
+        if self.zugang:
+            self.app.einst["browser_unsichtbar"] = self.var_unsichtbar.get()
+        self.unsichtbar = bool(self.zugang) and self.var_unsichtbar.get()
         self.btn.state(["disabled"])
         self.laeuft = True
         threading.Thread(target=self._arbeit, args=(self._eintraege(), test), daemon=True).start()
@@ -937,7 +942,7 @@ class FeuerOnDialog(tk.Toplevel):
         ok = fehler = 0
         zeilen = []
         try:
-            fo.start()
+            fo.start(self.unsichtbar)
             fo.anmelden(self.zugang)
             # FeuerON-Version prüfen; die Oberfläche entscheidet, ob es weitergeht (Rückfrage vor echtem Speichern)
             fertig, antwort = threading.Event(), {}
