@@ -22,9 +22,11 @@ jobs:
       - name: Abhängigkeiten
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
+          pip install -r requirements.txt pyinstaller pytest
       - name: Selbsttest
         run: python -c "import hydracheck.app, hydracheck.zugang; print('ok')"
+      - name: Tests
+        run: python -m pytest -q tests
       - name: Versionsangaben
         run: python tools/versionsinfo.py
       - name: Bauen
@@ -51,9 +53,11 @@ jobs:
       - name: Abhängigkeiten
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
+          pip install -r requirements.txt pyinstaller pytest
       - name: Selbsttest
         run: python -c "import hydracheck.app, hydracheck.zugang, keyring; print('ok')"
+      - name: Tests
+        run: python -m pytest -q tests
       - name: Bauen
         run: python -m PyInstaller --noconfirm --onefile --windowed --collect-all playwright --name HydraCheck main.py
       - name: Packen

@@ -11,6 +11,7 @@ from tkinter import filedialog, messagebox, ttk
 from . import brunnen as bm
 from . import fehlende as fm
 from . import karte
+from . import hilfe
 from .hilfe import beschriftung, bildtypen
 from .pruefkarte import MAENGEL
 
@@ -62,6 +63,7 @@ class FehlendeDialog(tk.Toplevel):
         self.lbl = ttk.Label(u, text="", foreground="#555")
         self.lbl.pack(side="left", padx=(12, 0))
         self._fuellen()
+        hilfe.mittig(self)
 
     def _fuellen(self, auswahl: int | None = None) -> None:
         self.tv.delete(*self.tv.get_children())
@@ -232,6 +234,7 @@ class ErfassenDialog(tk.Toplevel):
         u.pack(fill="x")
         ttk.Button(u, text="Übernehmen", command=self._ok).pack(side="right")
         ttk.Button(u, text="Abbrechen", command=self.destroy).pack(side="right", padx=6)
+        hilfe.mittig(self)
         self.grab_set()
 
     def _link(self) -> None:
@@ -248,7 +251,10 @@ class ErfassenDialog(tk.Toplevel):
 
     def _karte(self) -> None:
         m = karte.mitte((x.lat, x.lon) for x in self.liste.liste)
-        k = karte.waehlen(self, self.v["lat"].get(), self.v["lon"].get(), self.liste.app.einst, m)
+        eigene = [(*k, f"Fehlender Hydrant Nr. {x.nr}\n{' '.join(t for t in (x.strasse, x.hausnr) if t) or x.lage}")
+                  for x in self.liste.liste if x is not self.h and (k := karte.koordinaten(x.lat, x.lon))]
+        k = karte.waehlen(self, self.v["lat"].get(), self.v["lon"].get(), self.liste.app.einst, m, eigene,
+                          "Schon erfasste fehlende Hydranten")
         from .app import speichere_einstellungen   # hier, weil app.py dieses Modul importiert
         speichere_einstellungen(self.liste.app.einst)            # zuletzt gezeigte Kartenansicht merken
         if k:

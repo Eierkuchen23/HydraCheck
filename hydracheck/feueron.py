@@ -436,6 +436,61 @@ class FeuerOn:
             ids.update(self._links())
         return ids
 
+    # ---------- Prüfdaten aller Wasserentnahmestellen (Bericht „Intervallüberwachung“) ----------
+    def _auswahl_setzen(self, name: str, wert: str) -> None:
+        """Setzt eine Auswahlliste der Suchseite über das zugrunde liegende <select> (Wert, nicht Text)."""
+        self.page.evaluate("""([n, v]) => { const s = document.querySelector(`select[name=${n}]`); s.value = v;
+            s.dispatchEvent(new Event('change', {bubbles: true}));
+            try { const w = jQuery('#' + n); w.jqxComboBox('selectIndex',
+                w.jqxComboBox('getItems').findIndex(x => x.value == v)); } catch (e) {} }""", [name, wert])
+
+    def pruefdaten_laden(self, ordner: Path) -> dict[str, str]:
+        """Letzte Prüfung je Wasserentnahmestelle (Kennung -> TT.MM.JJJJ, leer = keine) aus dem FeuerON-Bericht
+        „Intervallüberwachung“. Nur lesend: Suche, Bericht als Excel herunterladen; nichts wird gespeichert."""
+        p = self.page
+        p.goto(f"{BASIS}/modul-switch.do?modul=ws")
+        self._warte()
+        p.locator("#subitem-ws").click()
+        self._warte()
+        p.locator("select[name=modul]").wait_for(state="attached")
+        wert = p.evaluate("""() => ([...document.querySelectorAll('select[name=modul] option')]
+            .find(o => o.text.trim() === 'Wasserentnahmestellen') || {}).value || ''""")
+        if not wert:
+            raise FeuerOnFehler("Modul „Wasserentnahmestellen“ in der Suche nicht gefunden.")
+        self._auswahl_setzen("modul", wert)
+        self._warte()
+        p.locator("input[type=submit][name=do_search]").first.click()
+        self._warte()
+        p.get_by_text(re.compile(r"Anzahl gefunden:\s*\d+")).first.wait_for()
+        bericht = p.evaluate("""() => ([...document.querySelectorAll('select[name=selectedReport] option')]
+            .find(o => o.text.trim() === 'Intervallüberwachung') || {}).value || ''""")
+        if not bericht:
+            raise FeuerOnFehler("Bericht „Intervallüberwachung“ nicht gefunden.")
+        self._auswahl_setzen("selectedReport", bericht)
+        p.locator("[name=search_report]").click()
+        self._warte()
+        with p.context.expect_page(timeout=30000) as neu:
+            p.locator("[name=listAuswahl]").click()
+        fenster = neu.value
+        fenster.wait_for_load_state("networkidle")
+        zeilen = fenster.locator("[role=row]:has([role=gridcell])")
+        zeilen.first.wait_for()
+        intervalle = [t for t in zeilen.all_inner_texts() if t.strip()]
+        for i in range(len(intervalle)):     # alle Intervalle markieren (Strg+Klick)
+            zeilen.nth(i).locator("[role=gridcell]").first.click(modifiers=["Control"] if i else None)
+        fenster.locator("[name=takeover]").click()
+        p.wait_for_timeout(1500)
+        self._warte()
+        with p.expect_download(timeout=180000) as dl:
+            p.locator("[name=export]").click()
+        ordner.mkdir(parents=True, exist_ok=True)
+        datei = ordner / "Intervallueberwachung.xlsx"
+        dl.value.save_as(datei)
+        daten = pruefdaten_aus_excel(datei)
+        self.log(f"Prüfdaten von {len(daten)} Wasserentnahmestellen geladen "
+                 f"({sum(bool(v) for v in daten.values())} mit Prüfdatum).")
+        return daten
+
     def _lese_stamm(self) -> tuple[str, Stammdaten]:
         """Liest die Stammdaten im Bearbeitungsmodus und bricht danach ab. Liefert (Art, Stammdaten)."""
         self.page.locator("#changeButton").click()
@@ -639,3 +694,38 @@ class FeuerOn:
         self._warte()
         p.wait_for_timeout(1000)
         return f"Mangel {nr} " + ("erledigt" if erledigt else "bestätigt")
+
+
+def pruefdaten_aus_excel(datei: Path) -> dict[str, str]:
+    """Liest den Bericht „Intervallüberwachung“: Kennung -> jüngste „letzte Prüfung“ über alle Intervalle."""
+    import openpyxl
+    try:
+        wb = openpyxl.load_workbook(datei, read_only=True, data_only=True)
+    except Exception as ex:  # noqa: BLE001
+        raise FeuerOnFehler(f"Bericht nicht lesbar: {ex}") from ex
+    try:
+        zeilen = [list(z) for z in wb.active.iter_rows(values_only=True)]
+    finally:
+        wb.close()
+    kopf = next((i for i, z in enumerate(zeilen) if "Identifikation" in z), None)
+    if kopf is None or kopf + 1 >= len(zeilen):
+        raise FeuerOnFehler("Bericht hat ein unbekanntes Format (Spalte „Identifikation“ fehlt).")
+    sp_id = zeilen[kopf].index("Identifikation")
+    sp_letzte = [i for i, t in enumerate(zeilen[kopf + 1]) if str(t or "").strip().lower() == "letzte prüfung"]
+    if not sp_letzte:
+        raise FeuerOnFehler("Bericht hat ein unbekanntes Format (Spalte „letzte Prüfung“ fehlt).")
+
+    def als_text(w) -> str:
+        if hasattr(w, "strftime"):
+            return w.strftime("%d.%m.%Y")
+        return str(w or "").strip()[:10]
+
+    daten: dict[str, str] = {}
+    for z in zeilen[kopf + 2:]:
+        kenn = str(z[sp_id] or "").strip() if sp_id < len(z) else ""
+        if not kenn:
+            continue
+        werte = [als_text(z[i]) for i in sp_letzte if i < len(z)]
+        werte = [w for w in werte if _datum_key(w) != (0, 0, 0)]
+        daten[kenn] = max(werte, key=_datum_key) if werte else ""
+    return daten

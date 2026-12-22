@@ -24,7 +24,7 @@ from email.utils import formatdate
 from pathlib import Path
 from tkinter import ttk
 
-from . import __version__
+from . import __version__, hilfe
 
 KACHEL_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 USER_AGENT = f"HydraCheck/{__version__} (+https://github.com/Eierkuchen23/HydraCheck)"
@@ -50,6 +50,7 @@ WASSER_SPEICHER = _BASIS / "HydraCheck" / "wasserstellen"
 WASSER_ZELLE_Z = 14          # Abruf in Zellen von der Größe einer Kachel auf Zoom 14 (ca. 1,5 × 2,4 km)
 WASSER_AB_ZOOM = 14          # darunter keine Abfrage (zu viele Punkte)
 WASSER_MAX_ZELLEN = 12       # höchstens so viele Zellen je Abfrage
+EIGEN_FARBE = "#e66100"   # schon erfasste eigene Brunnen bzw. fehlende Hydranten (Quadrat)
 ARTEN = {   # Art: (Farbe, Beschriftung in der Legende)
     "brunnen": ("#1c71d8", "Löschbrunnen"),
     "hydrant": ("#c01c28", "Hydrant"),
@@ -215,8 +216,10 @@ class KartenDialog(tk.Toplevel):
 
     def __init__(self, parent: tk.Misc, lat: float | None, lon: float | None,
                  mitte: tuple[float, float, int] | None = None, titel: str = "Standort auf der Karte wählen",
-                 wasser: bool = False) -> None:
+                 wasser: bool = False, eigene: list[tuple[float, float, str]] | None = None,
+                 eigene_name: str = "Eigene Einträge") -> None:
         super().__init__(parent)
+        self.eigene = list(eigene or [])          # (lat, lon, Text) schon erfasster eigener Punkte
         self.title(titel)
         self.geometry("900x640")
         self.transient(parent.winfo_toplevel())
@@ -268,6 +271,12 @@ class KartenDialog(tk.Toplevel):
             ttk.Label(w, text=name).pack(side="left")
         self.lbl_wasser = ttk.Label(w, text="", foreground="#555")
         self.lbl_wasser.pack(side="left", padx=(10, 0))
+        if self.eigene:
+            e = ttk.Frame(self, padding=(8, 0, 8, 8))
+            e.pack(fill="x", before=w)
+            tk.Label(e, text="■", fg=EIGEN_FARBE, font=("TkDefaultFont", 12)).pack(side="left")
+            ttk.Label(e, text=f"{eigene_name} ({len(self.eigene)}) – zur Orientierung, damit nichts doppelt "
+                              "erfasst wird").pack(side="left", padx=(4, 0))
 
         self.cv.bind("<Configure>", lambda e: self._zeichnen())
         self.cv.bind("<ButtonPress-1>", self._druck)
@@ -283,8 +292,11 @@ class KartenDialog(tk.Toplevel):
         threading.Thread(target=self._wasser_lader, daemon=True).start()
         self.cv.tag_bind("wasser", "<Enter>", self._wasser_tipp)
         self.cv.tag_bind("wasser", "<Leave>", lambda e: self.cv.delete("tipp"))
+        self.cv.tag_bind("eigen", "<Enter>", self._wasser_tipp)
+        self.cv.tag_bind("eigen", "<Leave>", lambda e: self.cv.delete("tipp"))
         self._anzeige()
         self.after(100, self._abholen)
+        hilfe.mittig(self)
         self.grab_set()
 
     # Hintergrund-Downloads
@@ -372,6 +384,13 @@ class KartenDialog(tk.Toplevel):
                                        width=1.5, tags=("wasser", f"w:{w['id']}"))
                         self._wasser_sichtbar += 1
         self._wasser_status()
+        r = 5 if self.z < 16 else 7
+        for i, (la, lo, _text) in enumerate(self.eigene):
+            px, py = nach_pixel(la, lo, self.z)
+            px, py = px - x0, py - y0
+            if -10 < px < b + 10 and -10 < py < h + 10:
+                cv.create_rectangle(px - r, py - r, px + r, py + r, fill=EIGEN_FARBE, outline="white", width=1.5,
+                                    tags=("eigen", f"e:{i}"))
         if self.punkt:
             px, py = nach_pixel(*self.punkt, self.z)
             px, py = px - x0, py - y0
@@ -523,8 +542,17 @@ class KartenDialog(tk.Toplevel):
             return (px - (self.cx - b / 2) - x) ** 2 + (py - (self.cy - h / 2) - y) ** 2
         return min(kandidaten, key=abstand) if kandidaten else None
 
+    def _eigen_bei(self, x: int, y: int) -> str | None:
+        """Text des eigenen Punkts unter der Maus (bis 8 Pixel daneben)."""
+        for i in self.cv.find_overlapping(x - 8, y - 8, x + 8, y + 8):
+            for t in self.cv.gettags(i):
+                if t.startswith("e:"):
+                    return self.eigene[int(t[2:])][2]
+        return None
+
     def _wasser_tipp(self, e) -> None:
-        w = self._wasser_bei(e.x, e.y)
+        eigen = self._eigen_bei(e.x, e.y)
+        w = {"text": eigen} if eigen else self._wasser_bei(e.x, e.y)
         self.cv.delete("tipp")
         if not w:
             return
@@ -547,6 +575,15 @@ class KartenDialog(tk.Toplevel):
         return lat, lon, self.z
 
 
+def koordinaten(lat, lon) -> tuple[float, float] | None:
+    """Gültige Koordinaten aus Text oder Zahl, sonst None."""
+    try:
+        la, lo = float(str(lat).replace(",", ".")), float(str(lon).replace(",", "."))
+    except ValueError:
+        return None
+    return (la, lo) if -85 < la < 85 and -180 <= lo <= 180 and (la or lo) else None
+
+
 def mitte(punkte) -> tuple[float, float] | None:
     """Mittelpunkt vorhandener Koordinaten [(lat, lon) als Text oder Zahl]; None, wenn keine gültigen."""
     gut = []
@@ -563,7 +600,8 @@ def mitte(punkte) -> tuple[float, float] | None:
 
 
 def waehlen(parent: tk.Misc, lat: str, lon: str, einst: dict | None = None,
-            mitte: tuple[float, float] | None = None) -> tuple[str, str] | None:
+            mitte: tuple[float, float] | None = None, eigene: list[tuple[float, float, str]] | None = None,
+            eigene_name: str = "Eigene Einträge") -> tuple[str, str] | None:
     """Öffnet die Karte (modal). lat/lon: bisherige Werte als Text. Liefert neue Werte als Text oder None.
     Ohne bisherigen Punkt startet die Karte bei `mitte` (z. B. Mittel vorhandener Punkte), sonst bei der zuletzt
     gezeigten Ansicht (in `einst`), sonst über Deutschland."""
@@ -577,7 +615,8 @@ def waehlen(parent: tk.Misc, lat: str, lon: str, einst: dict | None = None,
     if start is None and einst and isinstance(einst.get("karte_ansicht"), list) and len(einst["karte_ansicht"]) == 3:
         start = tuple(einst["karte_ansicht"])
     vorher = parent.grab_current()          # modales Elternfenster danach wieder modal machen
-    d = KartenDialog(parent, la, lo, start, wasser=bool(einst and einst.get("karte_wasser")))
+    d = KartenDialog(parent, la, lo, start, wasser=bool(einst and einst.get("karte_wasser")), eigene=eigene,
+                     eigene_name=eigene_name)
     d.wait_window()
     if vorher is not None and vorher.winfo_exists():
         vorher.grab_set()

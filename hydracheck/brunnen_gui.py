@@ -11,7 +11,8 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from . import brunnen as bm
-from . import feueron, hilfe, karte, zugang
+from . import brunnen_import as bi
+from . import faelligkeit, feueron, hilfe, karte, zugang
 from .feueron import Stammdaten
 from .hilfe import beschriftung
 
@@ -40,24 +41,30 @@ class BrunnenTab(ttk.Frame):
         ttk.Entry(oben, textvariable=self.var_datum, width=12).pack(side="left", padx=(4, 16))
         ttk.Button(oben, text="Aus FeuerON laden…", command=lambda: self._feueron("laden")).pack(side="left")
         ttk.Button(oben, text="Neuer Brunnen…", command=self._neu).pack(side="left", padx=(16, 0))
+        ttk.Button(oben, text="Importieren…", command=lambda: ImportDialog(self)).pack(side="left", padx=4)
+        ttk.Button(oben, text="Excel-Export…", command=self._excel).pack(side="left")
         self.btn_stamm = ttk.Button(oben, text="Stammdaten bearbeiten…", command=self._bearbeiten)
         self.btn_stamm.pack(side="left", padx=4)
         self.btn_weg = ttk.Button(oben, text="Neuen Brunnen verwerfen", command=self._verwerfen)
         self.btn_weg.pack(side="left")
         ttk.Button(oben, text="Liste leeren…", command=self._leeren).pack(side="right")
+        hilfe.fragezeichen(oben, faelligkeit.ERKLAERUNG).pack(side="right", padx=(0, 16))
+        ttk.Button(oben, text="Prüfdaten aus FeuerON…", command=self.app.pruefdaten_laden).pack(side="right")
 
         haupt = ttk.PanedWindow(self, orient="horizontal")
         haupt.pack(fill="both", expand=True, padx=8)
 
         links = ttk.Frame(haupt)
         haupt.add(links, weight=1)
-        spalten = ("auswahl", "kennung", "lage", "letzte", "maengel", "status")
+        spalten = ("auswahl", "kennung", "lage", "letzte", "faellig", "maengel", "status")
         self.liste = ttk.Treeview(links, columns=spalten, show="headings", selectmode="browse")
-        for sp, text, breite in [("auswahl", "Geprüft", 60), ("kennung", "Kennung", 190), ("lage", "Lage", 150),
-                                 ("letzte", "Letzte Prüfung", 95), ("maengel", "Offene M.", 70),
-                                 ("status", "Status", 150)]:
+        for sp, text, breite in [("auswahl", "Geprüft", 60), ("kennung", "Kennung", 180), ("lage", "Lage", 140),
+                                 ("letzte", "Letzte Prüfung", 95), ("faellig", "Fällig am", 85),
+                                 ("maengel", "Offene M.", 70), ("status", "Status", 140)]:
             self.liste.heading(sp, text=text)
             self.liste.column(sp, width=breite, anchor="center" if sp in ("auswahl", "maengel") else "w")
+        self.liste.heading("faellig", command=self._sortiere_faellig)
+        hilfe.farben_faellig(self.liste)
         sb = ttk.Scrollbar(links, orient="vertical", command=self.liste.yview)
         self.liste.configure(yscrollcommand=sb.set)
         self.liste.pack(side="left", fill="both", expand=True)
@@ -176,27 +183,76 @@ class BrunnenTab(ttk.Frame):
         sel = self._iid(self.aktuell) if self.aktuell else None
         self.liste.delete(*self.liste.get_children())
         for b in self.brunnen:
-            self.liste.insert("", "end", iid=self._iid(b), values=self._zeile(b))
+            self.liste.insert("", "end", iid=self._iid(b), values=self._zeile(b), tags=(self._faellig(b)[1],))
         if sel and self.liste.exists(sel):
             self.liste.selection_set(sel)
             self.liste.focus(sel)
         self._status()
 
     def _zeile(self, b: bm.Brunnen) -> tuple:
-        return ("☑" if b.pruefung.aktiv else "☐", b.stamm.kennung, b.lage(), b.letzte_pruefung or "–",
-                len(b.offene) or "", b.status())
+        return ("☑" if b.pruefung.aktiv else "☐", b.stamm.kennung, b.lage(), self.letzte(b) or "–",
+                self._faellig(b)[0] or "nie geprüft", len(b.offene) or "", b.status())
 
     def _aktualisiere(self, b: bm.Brunnen) -> None:
         if self.liste.exists(self._iid(b)):
-            self.liste.item(self._iid(b), values=self._zeile(b))
+            self.liste.item(self._iid(b), values=self._zeile(b), tags=(self._faellig(b)[1],))
         self._status()
+
+    def _excel(self) -> None:
+        if not self.brunnen:
+            messagebox.showinfo("Excel-Export", "Die Liste ist leer – zuerst „Aus FeuerON laden…“.", parent=self)
+            return
+        name = re.sub(r"[^\wÄÖÜäöüß-]+", "_", self.app.var_bearbeiter.get().strip()).strip("_")
+        datei = filedialog.asksaveasfilename(
+            parent=self, title="Löschbrunnen als Excel speichern", defaultextension=".xlsx",
+            initialfile=f"Loeschbrunnen{'_' + name if name else ''}_{date.today():%Y-%m-%d}.xlsx",
+            filetypes=[("Excel", "*.xlsx")])
+        if not datei:
+            return
+        try:
+            bi.liste_schreiben(self.brunnen, Path(datei), lambda b: (self.letzte(b), *self._faellig(b)))
+        except PermissionError:
+            messagebox.showerror("Excel-Export", "Die Datei ist gesperrt – ist sie noch in Excel geöffnet?",
+                                 parent=self)
+            return
+        except OSError as ex:
+            messagebox.showerror("Excel-Export", f"Schreiben fehlgeschlagen:\n{ex}", parent=self)
+            return
+        messagebox.showinfo("Excel-Export", f"{len(self.brunnen)} Löschbrunnen gespeichert:\n{datei}", parent=self)
+
+    # ---------- Fälligkeit ----------
+    def letzte(self, b: bm.Brunnen) -> str:
+        aus_feueron = self.app.pruefdaten.letzte(b.kennung_feueron or b.stamm.kennung) if b.fid else ""
+        return faelligkeit.juengste(b.letzte_pruefung, aus_feueron)
+
+    def _faellig(self, b: bm.Brunnen) -> tuple[str, str]:
+        jahre, vorwarnung = faelligkeit.einstellungen(self.app.einst, "brunnen")
+        return faelligkeit.bewerte(self.letzte(b), jahre, vorwarnung)
+
+    def stufen(self) -> list[str]:
+        return [self._faellig(b)[1] for b in self.brunnen]
+
+    def faelligkeit_neu(self) -> None:
+        self._fuelle_liste()
+        self._zeige(self.aktuell)
+
+    def _sortiere_faellig(self) -> None:
+        """Dringendste zuerst; erneuter Klick stellt die gewohnte Reihenfolge wieder her (wird nicht gespeichert)."""
+        self._nach_faellig = not getattr(self, "_nach_faellig", False)
+        if self._nach_faellig:
+            self.brunnen.sort(key=lambda b: faelligkeit.datum(self._faellig(b)[0]) or date.min)
+        else:
+            self.brunnen.sort(key=lambda b: b.stamm.kennung.lower())
+        self._fuelle_liste()
 
     def _status(self) -> None:
         n = sum(b.pruefung.aktiv for b in self.brunnen)
         neu = sum(b.fid is None for b in self.brunnen)
         g = sum(b.geaendert for b in self.brunnen)
+        faellig = faelligkeit.zaehle(self.stufen())
         self.lbl_status.config(text=f"{len(self.brunnen)} Löschbrunnen · {n} geprüft · {neu} neu · {g} geändert"
-                                    + ("" if self.brunnen else " – zuerst „Aus FeuerON laden…“"))
+                                    + ("" if self.brunnen else " – zuerst „Aus FeuerON laden…“")
+                                    + (f" · Fällig: {faellig}" if faellig else ""))
 
     def _klick(self, e) -> None:
         if self.liste.identify_column(e.x) == "#1" and self.liste.identify_region(e.x, e.y) == "cell":
@@ -229,7 +285,8 @@ class BrunnenTab(ttk.Frame):
             koord = f"{s.lat}, {s.lon}" if s.lat and s.lon else "keine Koordinaten"
             self.lbl_info.config(text=f"{s.typ}  ·  Wasserlieferung {s.wasserlieferung or '–'} l/min  ·  {koord}\n"
                                       f"Funktionstüchtig: {'ja' if s.funktion else 'nein'}  ·  "
-                                      f"letzte Prüfung {b.letzte_pruefung or '–'}"
+                                      f"letzte Prüfung {self.letzte(b) or '–'}  ·  "
+                                      f"fällig {self._faellig(b)[0] or 'jetzt'}"
                                       + ("  ·  noch nicht in FeuerON" if b.fid is None else "")
                                       + f"\n{b.bild_text()}"
                                       + (f"  ·  neues Bild wird übertragen: {Path(b.bild).name}" if b.bild else ""))
@@ -349,6 +406,14 @@ class BrunnenTab(ttk.Frame):
             self._speichere()
             self._fuelle_liste()
             self._zeige(None)
+
+    def importieren(self, staemme: list[Stammdaten]) -> None:
+        """Neue Brunnen aus dem Import übernehmen (lokal; in FeuerON erst beim Übertragen)."""
+        for s in staemme:
+            self.brunnen.append(bm.Brunnen(stamm=s))
+        self.brunnen.sort(key=lambda x: x.stamm.kennung.lower())
+        self._speichere()
+        self._fuelle_liste()
 
     def stamm_uebernehmen(self, b: bm.Brunnen | None, s: Stammdaten, bild: str = "") -> None:
         if b is None:
@@ -512,6 +577,7 @@ class StammDialog(tk.Toplevel):
         ttk.Label(u, text="Wird erst mit „Nach FeuerON übertragen“ in FeuerON gespeichert.",
                   foreground="#555").pack(side="left")
         self._laenge()
+        hilfe.mittig(self)
         self.grab_set()
 
     def _andere(self) -> list[str]:
@@ -551,7 +617,10 @@ class StammDialog(tk.Toplevel):
 
     def _karte(self) -> None:
         m = karte.mitte((b.stamm.lat, b.stamm.lon) for b in self.tab.brunnen)
-        k = karte.waehlen(self, self.v["lat"].get(), self.v["lon"].get(), self.tab.app.einst, m)
+        eigene = [(*k, f"Löschbrunnen {b.stamm.kennung}\n{b.lage()}") for b in self.tab.brunnen
+                  if b is not self.b and (k := karte.koordinaten(b.stamm.lat, b.stamm.lon))]
+        k = karte.waehlen(self, self.v["lat"].get(), self.v["lon"].get(), self.tab.app.einst, m, eigene,
+                          "Eigene Löschbrunnen")
         from .app import speichere_einstellungen   # hier, weil app.py dieses Modul importiert
         speichere_einstellungen(self.tab.app.einst)            # zuletzt gezeigte Kartenansicht merken
         if k:
@@ -599,6 +668,138 @@ class StammDialog(tk.Toplevel):
             return
         s = Stammdaten(**w, lage=self.txt_lage.get("1.0", "end").strip(), funktion=self.var_funktion.get())
         self.tab.stamm_uebernehmen(self.b, s, bild)
+        self.destroy()
+
+
+class ImportDialog(tk.Toplevel):
+    """Löschbrunnen aus einer selbst ausgefüllten Excel- oder CSV-Datei übernehmen."""
+
+    def __init__(self, tab: BrunnenTab) -> None:
+        super().__init__(tab)
+        self.tab = tab
+        self.title("Löschbrunnen importieren")
+        self.geometry("900x560")
+        self.transient(tab.winfo_toplevel())
+        self.zeilen: list[bi.Zeile] = []
+        f = ttk.Frame(self, padding=8)
+        f.pack(fill="x")
+        ttk.Label(f, text="Für die Ersterfassung: Brunnen in eine Excel- oder CSV-Datei eintragen und hier "
+                          "einlesen. Die Brunnen kommen als neue Brunnen in die Liste und werden erst mit "
+                          "„Nach FeuerON übertragen…“ in FeuerON angelegt.", wraplength=860,
+                  justify="left").pack(anchor="w")
+        if not any(b.fid for b in tab.brunnen):
+            ttk.Label(f, text="Tipp: Vorher „Aus FeuerON laden…“ – dann werden Brunnen, die es in FeuerON schon "
+                              "gibt, an der Kennung erkannt und nicht doppelt angelegt.", foreground="#b00000",
+                      wraplength=860, justify="left").pack(anchor="w", pady=(4, 0))
+        k = ttk.Frame(f)
+        k.pack(fill="x", pady=(8, 0))
+        ttk.Button(k, text="Vorlage speichern…", command=self._vorlage).pack(side="left")
+        ttk.Button(k, text="Datei einlesen…", command=self._einlesen).pack(side="left", padx=6)
+        hilfe.fragezeichen(k, "Vorlage: Excel-Datei mit den Spalten Kennung, Typ, Straße, Hausnummer, PLZ, Ort, "
+                              "Ortsteil, Breitengrad, Längengrad (oder Koordinaten bzw. Google-Maps-Link), Genaue "
+                              "Lage, Wasserlieferung, Leitungsart, Leitungsdurchmesser, Funktionstüchtig; das Blatt "
+                              "„Hinweise“ erklärt jede Spalte. Eigene Dateien gehen auch, wenn die Überschriften "
+                              "passen. Leere Kennung = Vorschlag nach dem Schema aus den Einstellungen; leere PLZ, "
+                              "Ort und Ortsteil = Werte aus den Einstellungen.").pack(side="left")
+        self.lbl_datei = ttk.Label(k, text="", foreground="#555")
+        self.lbl_datei.pack(side="left", padx=(10, 0))
+
+        r = ttk.Frame(self, padding=(8, 0))
+        r.pack(fill="both", expand=True)
+        spalten = [("nr", "Zeile", 50), ("status", "Status", 70), ("kennung", "Kennung", 210),
+                   ("adresse", "Adresse", 220), ("text", "Fehler / Hinweise", 330)]
+        self.tv = ttk.Treeview(r, columns=[s[0] for s in spalten], show="headings")
+        for sp, text, breite in spalten:
+            self.tv.heading(sp, text=text)
+            self.tv.column(sp, width=breite, anchor="w", stretch=sp in ("text", "adresse"))
+        self.tv.tag_configure("fehler", foreground="#b00000")
+        self.tv.tag_configure("hinweis", foreground="#8a5a00")
+        sb = ttk.Scrollbar(r, orient="vertical", command=self.tv.yview)
+        self.tv.configure(yscrollcommand=sb.set)
+        self.tv.pack(side="left", fill="both", expand=True)
+        sb.pack(side="left", fill="y")
+        self.lbl_detail = ttk.Label(self, text="", wraplength=860, justify="left", foreground="#555")
+        self.lbl_detail.pack(anchor="w", padx=8, pady=(4, 0))
+        self.tv.bind("<<TreeviewSelect>>", self._detail)
+        u = ttk.Frame(self, padding=8)
+        u.pack(fill="x")
+        self.lbl = ttk.Label(u, text="Noch keine Datei eingelesen.")
+        self.lbl.pack(side="left")
+        ttk.Button(u, text="Abbrechen", command=self.destroy).pack(side="right")
+        self.btn = ttk.Button(u, text="Übernehmen", command=self._uebernehmen)
+        self.btn.pack(side="right", padx=(0, 4))
+        self.btn.state(["disabled"])
+        hilfe.mittig(self)
+
+    def _vorlage(self) -> None:
+        pfad = filedialog.asksaveasfilename(parent=self, title="Vorlage speichern", defaultextension=".xlsx",
+                                            initialfile="Löschbrunnen-Import.xlsx",
+                                            filetypes=[("Excel-Datei", "*.xlsx")])
+        if not pfad:
+            return
+        try:
+            bi.vorlage_schreiben(Path(pfad))
+        except OSError as ex:
+            messagebox.showerror("Vorlage", f"Konnte nicht speichern (Datei geöffnet?):\n{ex}", parent=self)
+            return
+        messagebox.showinfo("Vorlage", f"Vorlage gespeichert:\n{pfad}\n\nAusfüllen, speichern und dann "
+                                       "„Datei einlesen…“.", parent=self)
+
+    def _einlesen(self) -> None:
+        pfad = filedialog.askopenfilename(parent=self, title="Datei mit Löschbrunnen",
+                                          filetypes=[("Excel oder CSV", "*.xlsx *.xlsm *.csv *.txt *.XLSX *.CSV"),
+                                                     ("Alle Dateien", "*")])
+        if not pfad:
+            return
+        try:
+            daten, unbekannt = bi.einlesen(Path(pfad))
+        except (bi.ImportFehler, OSError) as ex:
+            messagebox.showerror("Import", str(ex), parent=self)
+            return
+        vorhandene = [b.stamm.kennung for b in self.tab.brunnen]
+        lagen = [(*k, b.stamm.kennung) for b in self.tab.brunnen if (k := karte.koordinaten(b.stamm.lat, b.stamm.lon))]
+        self.zeilen = bi.pruefen(daten, vorhandene, self.tab.app.einst, lagen)
+        self.lbl_datei.config(text=Path(pfad).name + (f" · nicht verwendete Spalten: {', '.join(unbekannt)}"
+                                                      if unbekannt else ""))
+        self.tv.delete(*self.tv.get_children())
+        for i, z in enumerate(self.zeilen):
+            status, tag = ("Fehler", "fehler") if z.fehler else ("Hinweis", "hinweis") if z.hinweise else ("OK", "")
+            self.tv.insert("", "end", iid=str(i), values=(z.nr, status, z.kennung, z.adresse,
+                                                          "; ".join(z.fehler + z.hinweise)), tags=(tag,))
+        self.lbl_detail.config(text="Zeile anklicken, um Fehler und Hinweise vollständig zu sehen."
+                               if any(z.fehler or z.hinweise for z in self.zeilen) else "")
+        gut = sum(z.stamm is not None for z in self.zeilen)
+        fehler = len(self.zeilen) - gut
+        self.lbl.config(text=f"{len(self.zeilen)} Zeile(n): {gut} übernehmbar" +
+                             (f", {fehler} mit Fehlern (werden ausgelassen)" if fehler else ""))
+        self.btn.config(text=f"{gut} Brunnen übernehmen")
+        self.btn.state(["!disabled"] if gut else ["disabled"])
+
+    def _detail(self, _e=None) -> None:
+        sel = self.tv.selection()
+        if not sel:
+            return
+        z = self.zeilen[int(sel[0])]
+        teile = [f"Zeile {z.nr}:"] + [f"Fehler: {t}" for t in z.fehler] + [f"Hinweis: {t}" for t in z.hinweise]
+        self.lbl_detail.config(text="  ".join(teile) if len(teile) > 1 else f"Zeile {z.nr}: in Ordnung.")
+
+    def _uebernehmen(self) -> None:
+        staemme = [z.stamm for z in self.zeilen if z.stamm]
+        fehler = len(self.zeilen) - len(staemme)
+        if fehler and not messagebox.askyesno(
+                "Import", f"{fehler} Zeile(n) mit Fehlern werden ausgelassen. Die übrigen {len(staemme)} "
+                          "übernehmen?", parent=self):
+            return
+        # vor der Übernahme gegen die aktuelle Liste prüfen (falls sie sich inzwischen geändert hat)
+        vorhandene = {bm.norm_kennung(b.stamm.kennung) for b in self.tab.brunnen}
+        doppelt = [s.kennung for s in staemme if bm.norm_kennung(s.kennung) in vorhandene]
+        if doppelt:
+            messagebox.showerror("Import", "Inzwischen schon in der Liste: " + ", ".join(doppelt[:5]) +
+                                 ". Bitte die Datei neu einlesen.", parent=self)
+            return
+        self.tab.importieren(staemme)
+        messagebox.showinfo("Import", f"{len(staemme)} Löschbrunnen übernommen. Sie werden mit „Nach FeuerON "
+                                      "übertragen…“ in FeuerON angelegt.", parent=self.tab.winfo_toplevel())
         self.destroy()
 
 
@@ -668,6 +869,7 @@ class BrunnenFeuerOnDialog(tk.Toplevel):
         bo.pack(side="left")
         self._log(zugang.hinweis(self.zugang))
         self._log(hilfe.VERSIONSHINWEIS)
+        hilfe.mittig(self)
 
     def _log(self, text: str) -> None:
         self.txt.config(state="normal")

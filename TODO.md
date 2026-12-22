@@ -5,7 +5,18 @@
 Rückmeldung eines Nutzers (22.12.2026):
 
 - [ ] **Fehler: Hilfe-Fragezeichen zeigen leere Felder** beim Nutzer (unter Windows bei uns gefüllt). Offen: Betriebssystem, Programmversion, leerer Kasten oder gar nichts?
-- [ ] **Excel-Import für Löschbrunnen** (Ersterfassung): feste Vorlage (Kennung, Straße, Koordinaten …), Werte vor der Übernahme prüfen.
+- [x] **Import für Löschbrunnen aus eigener Excel-/CSV-Datei** (22.12.2026): Knopf „Importieren…“, Vorlage mit Auswahllisten, Prüfung und Vorschau je Zeile.
+- [ ] **Import aus wasserkarte.info** (KML-Export, nur PLUS-Paket): wartet auf eine echte Beispieldatei.
+
+Weitere Ideen (22.12.2026):
+
+- [x] **Fälligkeit der Prüfungen anzeigen** (22.12.2026): Spalte „Fällig am“ und Farben (lila > 5 Jahre überfällig, rot überfällig/nie geprüft, orange Vorwarnzeit) bei Hydranten und Löschbrunnen; Prüfabstand je 1 oder 2 Jahre einstellbar; letzte Prüfungen aller Wasserentnahmestellen per FeuerON-Bericht „Intervallüberwachung“. Echter Abruf über das Fenster getestet (17 s, 81 Stellen, 8 mit Prüfdatum).
+- [x] **Eigene Brunnen auf der Karte** (22.12.2026): schon erfasste Löschbrunnen (bzw. bei „Fehlende Hydranten“ die schon erfassten) als orange Quadrate mit Kennung als Tooltip; der gerade bearbeitete Eintrag wird nicht doppelt gezeigt.
+- [x] **Doppelte beim Import auch an der Lage erkennen** (22.12.2026): Hinweis in der Vorschau, wenn ein Brunnen weniger als 25 m neben einem vorhandenen oder einer früheren Zeile liegt (wird trotzdem übernommen).
+- [x] **Brunnenliste als Excel exportieren** (22.12.2026): „Excel-Export…“ im Reiter Löschbrunnen; Stammdaten mit Importüberschriften (wieder einlesbar), Karte, letzte Prüfung, Fälligkeit farbig, offene Mängel, In FeuerON.
+- [x] **Automatische Tests im Repo** (22.12.2026): 40 pytest-Tests in `tests/` (Fälligkeit, Kennungsschema, Import/Export, Bericht „Intervallüberwachung“, Karte, fehlende Hydranten, Versionsabgleich); Workflow `tests.yml` bei Push/Pull Request (Windows und Linux), außerdem vor jedem Build. Lauf auf GitHub erst nach dem nächsten Push prüfbar.
+- [x] **Release-exe selbst prüfen** (22.12.2026, v0.11.0): Karte lädt (HTTPS geht in der exe), Overpass-Punkte, Hinweis, Einrasten, Übernahme der Koordinaten; „Aus FeuerON laden…“ mit unsichtbarem Browser lief durch.
+- [x] **Fenster mittig über dem Hauptfenster öffnen** (22.12.2026): alle Dialoge mittig über ihrem Elternfenster, ganz im Arbeitsbereich des Bildschirms (nicht unter einer oben liegenden Taskleiste).
 - [x] **Koordinaten per Karte wählen** (22.12.2026): Knopf „Karte…“ bei Löschbrunnen und fehlenden Hydranten; OpenStreetMap-Kacheln, nur tkinter (keine Zusatzpakete), OSM-Nutzungsregeln (eigene Kennung, Quellenhinweis, Zwischenspeicher 7 Tage); startet beim vorhandenen Punkt, sonst in der Mitte der erfassten Punkte, sonst bei der letzten Ansicht. Optional Wasserentnahmestellen aus OpenStreetMap (Overpass, ovp.dresel.systems), Klick auf ein Symbol übernimmt dessen Lage.
 - [x] **Browser unsichtbar im Hintergrund** (22.12.2026): Häkchen in beiden FeuerON-Fenstern, nur mit gespeicherten Zugangsdaten, voreingestellt an, wird gemerkt; Fortschritt im Protokoll; fehlgeschlagene automatische Anmeldung bricht sofort ab.
 - [ ] **Übersichtlichere Reiter**: weniger auf einmal zeigen (aufklappbare Bereiche/Detailfenster für seltene Felder); vorher festlegen, welche Felder wichtig sind.

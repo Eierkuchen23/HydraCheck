@@ -15,13 +15,14 @@ from datetime import date
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from . import feueron, update, zugang
+from . import faelligkeit, feueron, update, zugang
 from . import brunnen as bm
 from . import __version__, hilfe
 from .hilfe import beschriftung
 from .organisationen import ORGANISATIONEN
 from .brunnen_gui import BrunnenTab
 from .fehlende_gui import FehlendeDialog
+from .pruefdaten_gui import PruefdatenDialog
 from .pruefkarte import MAENGEL, Hydrant, fuelle_karte, lese_karte
 
 logging.getLogger("pypdf").setLevel(logging.ERROR)
@@ -37,6 +38,7 @@ EINSTELLUNGEN = _APPDATA / "HydraCheck" / "einstellungen.json"
 EINSTELLUNGEN_ALT = _APPDATA / "FeuerOnAbgleich" / "einstellungen.json"   # vor der Umbenennung
 BRUNNEN_DATEI = EINSTELLUNGEN.parent / "loeschbrunnen.json"
 FEHLENDE_DATEI = EINSTELLUNGEN.parent / "fehlende_hydranten.json"
+PRUEFDATEN_DATEI = EINSTELLUNGEN.parent / "pruefdaten_feueron.json"
 STANDARD = {"ordner": "", "ziel": "", "bearbeiter": "", "dauer": "0,7",
             "intervall": feueron.INTERVALLE[0], "intervall_brunnen": feueron.INTERVALLE[0],
             "pruefer": "", "zeit": "12:00",
@@ -99,6 +101,7 @@ class App(tk.Tk):
         self.zustand: dict[str, dict] = {}   # Dateiname -> {geprueft, maengel{idx:text}, bemerkung}
         self.aktuell: Hydrant | None = None
         self._lade_formular = False
+        self.pruefdaten = faelligkeit.Pruefdaten(PRUEFDATEN_DATEI)
 
         self.var_ordner = tk.StringVar()   # leer starten; der letzte Ordner ist nur Startpunkt für „Wählen…“
         self.var_ziel = tk.StringVar(value=self.einst["ziel"])   # leer = Unterordner "Ausgefüllt"
@@ -219,14 +222,16 @@ class App(tk.Tk):
         ttk.Button(f, text="Alle sichtbaren ✓", command=lambda: self._setze_alle(True)).pack(side="left")
         ttk.Button(f, text="Keine", command=lambda: self._setze_alle(False)).pack(side="left", padx=(4, 0))
 
-        spalten = ("geprueft", "gemeinde", "strasse", "nr", "ergebnis", "status")
+        spalten = ("geprueft", "gemeinde", "strasse", "nr", "faellig", "ergebnis", "status")
         self.liste = ttk.Treeview(links, columns=spalten, show="headings", selectmode="browse")
         for sp, text, breite in [
-            ("geprueft", "Auswahl", 60), ("gemeinde", "Gemeinde", 120), ("strasse", "Straße", 170),
-            ("nr", "Nr.", 50), ("ergebnis", "Ergebnis", 150), ("status", "Karte", 70),
+            ("geprueft", "Auswahl", 60), ("gemeinde", "Gemeinde", 110), ("strasse", "Straße", 160),
+            ("nr", "Nr.", 45), ("faellig", "Fällig am", 85), ("ergebnis", "Ergebnis", 140), ("status", "Karte", 65),
         ]:
             self.liste.heading(sp, text=text)
             self.liste.column(sp, width=breite, anchor="center" if sp in ("geprueft", "nr") else "w")
+        self.liste.heading("faellig", command=self._sortiere_faellig)
+        hilfe.farben_faellig(self.liste)
         sb = ttk.Scrollbar(links, orient="vertical", command=self.liste.yview)
         self.liste.configure(yscrollcommand=sb.set)
         self.liste.pack(side="left", fill="both", expand=True)
@@ -314,6 +319,42 @@ class App(tk.Tk):
         self.btn_erstellen.pack(side="right")
         ttk.Button(unten, text="Nach FeuerON übertragen…", command=self._feueron).pack(side="right", padx=8)
         ttk.Button(unten, text="Fehlende Hydranten…", command=self._fehlende).pack(side="right")
+        ttk.Button(unten, text="Prüfdaten aus FeuerON…", command=self.pruefdaten_laden).pack(side="right", padx=8)
+        hilfe.fragezeichen(unten, faelligkeit.ERKLAERUNG).pack(side="right")
+
+    # ---------- Fälligkeit ----------
+    def pruefdaten_laden(self) -> None:
+        d = getattr(self, "_pruefdaten_dlg", None)
+        if d is not None and d.winfo_exists():
+            d.lift()
+            return
+        self._pruefdaten_dlg = PruefdatenDialog(self, self)
+
+    def letzte_pruefung(self, h: Hydrant) -> str:
+        return faelligkeit.juengste(h.letzte_pruefung, self.pruefdaten.letzte(feueron.kennung(h.bemerkung)))
+
+    def _faellig(self, h: Hydrant) -> tuple[str, str]:
+        jahre, vorwarnung = faelligkeit.einstellungen(self.einst, "hydranten")
+        return faelligkeit.bewerte(self.letzte_pruefung(h), jahre, vorwarnung)
+
+    def faelligkeit_neu(self) -> None:
+        """Nach geänderten Prüfdaten oder Einstellungen beide Listen neu bewerten."""
+        if self.hydranten:
+            self._fuelle_liste()
+            self._zeige_formular(self.aktuell)
+        self.brunnen_tab.faelligkeit_neu()
+
+    def faellige_stufen(self) -> list[str]:
+        return [self._faellig(h)[1] for h in self.hydranten] + self.brunnen_tab.stufen()
+
+    def _sortiere_faellig(self) -> None:
+        """Dringendste zuerst (nie geprüft, dann ältestes Fälligkeitsdatum); erneuter Klick = Ursprung."""
+        if getattr(self, "_nach_faellig", False):
+            self.hydranten.sort(key=lambda h: (h.gemeinde, h.strasse, h.nummer))
+        else:
+            self.hydranten.sort(key=lambda h: faelligkeit.datum(self._faellig(h)[0]) or date.min)
+        self._nach_faellig = not getattr(self, "_nach_faellig", False)
+        self._fuelle_liste()
 
     def _fehlende(self) -> None:
         """Nur ein Fenster, sonst würden sich zwei Listen gegenseitig überschreiben."""
@@ -386,7 +427,7 @@ class App(tk.Tk):
         self.liste.delete(*self.liste.get_children())
         ziel = self._ziel()
         for h in self._sichtbar():
-            self.liste.insert("", "end", iid=h.datei.name, values=self._zeile(h, ziel))
+            self.liste.insert("", "end", iid=h.datei.name, values=self._zeile(h, ziel), tags=(self._faellig(h)[1],))
         if auswahl and self.liste.exists(auswahl):
             self.liste.focus(auswahl)
             self.liste.selection_set(auswahl)
@@ -395,7 +436,8 @@ class App(tk.Tk):
     def _zeile(self, h: Hydrant, ziel: Path) -> tuple:
         z = self.zustand[h.datei.name]
         karte = "erstellt" if (ziel / h.datei.name).exists() else ""
-        return ("☑" if z["geprueft"] else "☐", h.gemeinde, h.strasse, h.nummer, ergebnis_text(z), karte)
+        faellig = self._faellig(h)[0] or "nie geprüft"
+        return ("☑" if z["geprueft"] else "☐", h.gemeinde, h.strasse, h.nummer, faellig, ergebnis_text(z), karte)
 
     def _aktualisiere_zeile(self, name: str) -> None:
         if self.liste.exists(name):
@@ -408,8 +450,10 @@ class App(tk.Tk):
         n = len(gew)
         nd = sum(not z["durchgefuehrt"] for z in gew)
         nio = sum(z["durchgefuehrt"] and not in_ordnung(z) for z in gew)
+        faellig = faelligkeit.zaehle([self._faellig(h)[1] for h in self.hydranten])
         self.lbl_status.config(text=f"{len(self.hydranten)} Hydranten geladen · {n} ausgewählt · "
-                                    f"{n - nd - nio} in Ordnung · {nio} nicht in Ordnung · {nd} nicht durchgeführt")
+                                    f"{n - nd - nio} in Ordnung · {nio} nicht in Ordnung · {nd} nicht durchgeführt"
+                                    + (f"\nFällig: {faellig}" if faellig else ""))
         self.btn_erstellen.config(text=f"Prüfkarten erstellen ({n})")
 
     def _klick_liste(self, event) -> None:
@@ -451,7 +495,8 @@ class App(tk.Tk):
             z = neuer_zustand()
         else:
             self.lbl_titel.config(text=h.anzeige)
-            self.lbl_info.config(text=f"{h.bemerkung}   ·   ID {h.id}   ·   letzte Prüfung {h.letzte_pruefung or '–'}")
+            self.lbl_info.config(text=f"{h.bemerkung}   ·   ID {h.id}   ·   letzte Prüfung "
+                                      f"{self.letzte_pruefung(h) or '–'}   ·   fällig {self._faellig(h)[0] or 'jetzt'}")
             z = self.zustand[h.datei.name]
         self.var_geprueft.set(z["geprueft"])
         for i in range(len(MAENGEL)):
@@ -704,13 +749,36 @@ class EinstellungenDialog(tk.Toplevel):
         for k in ("kuerzel", "schema_brunnen", "ort", "ortsteil"):
             self.v[k].trace_add("write", lambda *_: self._beispiel())
         self._beispiel()
+        i = self._baue_faelligkeit(f, i)
         self._baue_zugang(f, i)
         u = ttk.Frame(self, padding=(12, 0, 12, 12))
         u.pack(fill="x")
         ttk.Button(u, text="Speichern", command=self._ok).pack(side="right")
         if not erststart:
             ttk.Button(u, text="Abbrechen", command=self.destroy).pack(side="right", padx=6)
+        hilfe.mittig(self)
         self.grab_set()
+
+    def _baue_faelligkeit(self, f: ttk.Frame, zeile: int) -> int:
+        e = self.app.einst
+        namen = {j: n for n, j in faelligkeit.ABSTAENDE.items()}
+        z = ttk.LabelFrame(f, text="Fälligkeit der Prüfungen", padding=8)
+        z.grid(row=zeile, column=0, columnspan=3, sticky="we", pady=(12, 0))
+        self.v_abstand = {}
+        for r, (art, text) in enumerate([("hydranten", "Prüfabstand Hydranten:"),
+                                         ("brunnen", "Prüfabstand Löschbrunnen:")]):
+            jahre, vorwarnung = faelligkeit.einstellungen(e, art)
+            beschriftung(z, text, "Nach dieser Zeit ab der letzten Prüfung ist die nächste fällig. "
+                                  + faelligkeit.ERKLAERUNG).grid(row=r, column=0, sticky="w", pady=2)
+            self.v_abstand[art] = tk.StringVar(value=namen[jahre])
+            ttk.Combobox(z, textvariable=self.v_abstand[art], values=list(faelligkeit.ABSTAENDE), state="readonly",
+                         width=10).grid(row=r, column=1, sticky="w", pady=2)
+        beschriftung(z, "Vorwarnzeit (Monate):", "So lange vor dem Fälligkeitsdatum wird die Zeile orange. "
+                                                 "0 bis 12.").grid(row=2, column=0, sticky="w", pady=2)
+        self.v_vorwarnung = tk.StringVar(value=str(faelligkeit.einstellungen(e, "hydranten")[1]))
+        ttk.Spinbox(z, from_=0, to=12, textvariable=self.v_vorwarnung, width=5).grid(row=2, column=1, sticky="w",
+                                                                                      pady=2)
+        return zeile + 1
 
     def _baue_zugang(self, f: ttk.Frame, zeile: int) -> None:
         try:
@@ -807,12 +875,21 @@ class EinstellungenDialog(tk.Toplevel):
         if fehler:
             messagebox.showerror("Einstellungen", f"Schema Löschbrunnen-Kennung: {fehler}", parent=self)
             return
+        v = self.v_vorwarnung.get().strip()
+        if not v.isdigit() or int(v) > 12:
+            messagebox.showerror("Einstellungen", "Vorwarnzeit bitte als ganze Zahl von 0 bis 12 Monaten.",
+                                 parent=self)
+            return
         if not self._zugang_speichern():
             return
+        w["vorwarnung_monate"] = int(v)
+        for art, var in self.v_abstand.items():
+            w[f"abstand_{art}"] = faelligkeit.ABSTAENDE[var.get()]
         self.app.var_bearbeiter.set(w.pop("bearbeiter"))
         self.app.var_dauer.set(w.pop("dauer"))
         self.app.einst.update(w, eingerichtet=True)
         self.app._speichere()
+        self.app.faelligkeit_neu()
         self.destroy()
 
 
@@ -880,6 +957,7 @@ class FeuerOnDialog(tk.Toplevel):
         bo.pack(side="left")
         self._log(zugang.hinweis(self.zugang))
         self._log(hilfe.VERSIONSHINWEIS)
+        hilfe.mittig(self)
 
     def _log(self, text: str) -> None:
         self.txt.config(state="normal")

@@ -44,7 +44,7 @@ Die ausgefüllten Karten werden im Zielordner gespeichert, die Originale bleiben
 
 Für Hydranten, die vor Ort gefunden werden, aber keine CUN-Prüfkarte haben: **Fehlende Hydranten…**
 
-- **Neu… / Bearbeiten…**: Lage (Straße, Hausnummer, Ort, Lagebeschreibung, Koordinaten per Klick auf eine Karte oder aus einem Google-Maps-Link), Art (Unter-/Überflurhydrant), Nennweite, Angaben vom Hinweisschild, Mängel (dieselbe Liste wie auf den Karten), Bemerkung und Fotos.
+- **Neu… / Bearbeiten…**: Lage (Straße, Hausnummer, Ort, Lagebeschreibung, Koordinaten per Klick auf eine Karte – schon erfasste fehlende Hydranten sind dort als orange Quadrate zu sehen – oder aus einem Google-Maps-Link), Art (Unter-/Überflurhydrant), Nennweite, Angaben vom Hinweisschild, Mängel (dieselbe Liste wie auf den Karten), Bemerkung und Fotos.
 - Jeder Eintrag bekommt eine laufende Nummer, die auch nach dem Löschen anderer Einträge nicht neu vergeben wird.
 - **Excel schreiben…**: erstellt eine Excel-Liste für den Netzbetreiber CUN (z. B. auf dem USB-Stick) und kopiert die Fotos in denselben Ordner, benannt wie `Fehlender_Hydrant_01_Hauptstraße_12_1.jpg`. Die Liste enthält einen Google-Maps-Link je Hydrant.
 
@@ -64,6 +64,12 @@ Nach dem Erstellen der Karten: **Nach FeuerON übertragen…**
 - Ausgelassen: nicht durchgeführte Prüfungen, Hydranten ohne Nummer (`UH-…`) und Prüfungen, deren Datum schon eingetragen ist.
 - Am Ende meldet ein Fenster „Fertig“, „Test erfolgreich“, „Fertig mit Fehlern“ oder „Abgebrochen“.
 
+## Fälligkeit der Prüfungen
+
+Beide Listen (Hydranten und Löschbrunnen) zeigen in der Spalte **Fällig am**, wann die nächste Prüfung ansteht: letzte Prüfung plus Prüfabstand aus den Einstellungen (1 oder 2 Jahre, für Hydranten und Löschbrunnen getrennt). Zeilenfarben: **lila** = mehr als 5 Jahre überfällig, **rot** = überfällig oder keine Prüfung bekannt, **orange** = innerhalb der Vorwarnzeit fällig (Standard 2 Monate). Ein Klick auf die Spaltenüberschrift sortiert die dringendsten nach oben; die Statuszeile zählt die fälligen.
+
+Als letzte Prüfung gilt das jüngste bekannte Datum: von der CUN-Karte bzw. aus der Brunnenliste und aus den Prüfdaten von FeuerON. **Prüfdaten aus FeuerON…** (in beiden Reitern) ruft dazu den FeuerON-Bericht „Intervallüberwachung“ für alle Wasserentnahmestellen ab (etwa eine Minute, nur lesend) und merkt sich das Ergebnis in `pruefdaten_feueron.json` im Einstellungsordner. Hydranten werden über ihre Nummer (`UH-…`) aus der Kartenbemerkung zugeordnet.
+
 ## Reiter „Löschbrunnen“
 
 Für Löschbrunnen gibt es keine CUN-Karten; alles läuft über FeuerON. Ablauf:
@@ -71,7 +77,10 @@ Für Löschbrunnen gibt es keine CUN-Karten; alles läuft über FeuerON. Ablauf:
 1. **Aus FeuerON laden…**: alle Löschbrunnen mit Stammdaten, letzter Prüfung und Mängeln. Lokale Prüfungen und neue Brunnen bleiben beim Neuladen erhalten.
 2. Prüfen: Schild, Bügel, Verschluss (in Ordnung / beschädigt / fehlt), liefert Wasser (Ja / sehr schlecht / Nein), Eingangsdruck bei 5 und 8 bar. Bestehende Mängel (alle außer „Erledigt“) bestätigen oder als erledigt markieren, neue Mängel als Freitext.
    „Bestanden“ ist Ja, außer der Brunnen liefert kein oder nur sehr schlecht Wasser (änderbar).
-3. **Neuer Brunnen… / Stammdaten bearbeiten…**: Kennung nach dem Schema aus den Einstellungen (Vorschlag, max. 35 Zeichen), Koordinaten per Klick auf eine Karte (**Karte…**, OpenStreetMap: ziehen verschiebt, Mausrad zoomt, Klick setzt den Punkt; optional Häkchen „Wasserentnahmestellen aus OpenStreetMap“ – Hydranten, Löschbrunnen, Saugstellen, Behälter und Löschteiche ab Zoomstufe 14, ein Klick auf ein Symbol übernimmt dessen Lage; angezeigt wird nur, was in OpenStreetMap eingetragen ist) oder aus einem Google-Maps-Link, Wasserlieferung in l/min, optional ein Bild (wird beim Übertragen als Stammdaten-„Bild“ hochgeladen und ersetzt ein vorhandenes). Ob in FeuerON schon ein Bild hinterlegt ist, wird beim Laden abgefragt und angezeigt; vor dem Überschreiben fragt das Programm nach.
+3. **Neuer Brunnen… / Stammdaten bearbeiten…**: Kennung nach dem Schema aus den Einstellungen (Vorschlag, max. 35 Zeichen), Koordinaten per Klick auf eine Karte (**Karte…**, OpenStreetMap: ziehen verschiebt, Mausrad zoomt, Klick setzt den Punkt; optional Häkchen „Wasserentnahmestellen aus OpenStreetMap“ – Hydranten, Löschbrunnen, Saugstellen, Behälter und Löschteiche ab Zoomstufe 14, ein Klick auf ein Symbol übernimmt dessen Lage; angezeigt wird nur, was in OpenStreetMap eingetragen ist; schon erfasste eigene Löschbrunnen erscheinen als orange Quadrate mit Kennung beim Darüberfahren) oder aus einem Google-Maps-Link, Wasserlieferung in l/min, optional ein Bild (wird beim Übertragen als Stammdaten-„Bild“ hochgeladen und ersetzt ein vorhandenes). Ob in FeuerON schon ein Bild hinterlegt ist, wird beim Laden abgefragt und angezeigt; vor dem Überschreiben fragt das Programm nach.
+   **Importieren…**: viele Brunnen auf einmal aus einer selbst ausgefüllten Excel- oder CSV-Datei übernehmen (Ersterfassung). „Vorlage speichern…“ legt eine Excel-Vorlage mit Auswahllisten und einem Blatt „Hinweise“ an; eigene Dateien gehen auch, wenn die Überschriften passen (z. B. „Straße“, „Breitengrad“). Jede Zeile wird wie bei „Neuer Brunnen“ geprüft und in einer Vorschau mit Fehlern und Hinweisen gezeigt; leere Kennung = Vorschlag nach dem Schema. Liegt ein Brunnen weniger als 25 m neben einem schon vorhandenen oder einer früheren Zeile der Datei, weist die Vorschau auf eine mögliche Doppelung hin.
+
+   **Excel-Export…**: die ganze Brunnenliste als Excel-Datei (Bestands- und Prüfliste) mit Stammdaten, Link zur Karte, letzter Prüfung, Fälligkeit (farbig wie in der Liste), offenen Mängeln und ob der Brunnen schon in FeuerON ist. Die Stammdatenspalten haben die Überschriften der Importvorlage; die Datei lässt sich also bearbeiten und wieder importieren. Die Brunnen werden erst mit „Nach FeuerON übertragen…“ in FeuerON angelegt – vorher „Aus FeuerON laden…“, damit vorhandene Brunnen nicht doppelt angelegt werden.
 4. **Nach FeuerON übertragen…**: Brunnen anlegen/ändern, Prüfung, Prüfwerte (PE5/PE8 in bar), neue Mängel (Nummer fortlaufend, Status „Neu gemeldet“), bestehende Mängel auf „Erledigt“ setzen bzw. Vermerk „bestätigt bei Prüfung am …“. „Nur testen“ ist optional (nicht voreingestellt); am Ende meldet ein Fenster „Fertig“, „Test erfolgreich“ oder „Fertig mit Fehlern“. Bei sichtbarem Browser während des Ladens und Übertragens nicht im Browserfenster klicken oder scrollen – das Programm bedient FeuerON selbst.
 
 Die Daten werden laufend in `%APPDATA%\HydraCheck\loeschbrunnen.json` gespeichert (Arbeit ohne Internet möglich). **Liste leeren…** entfernt sie lokal, nicht in FeuerON.
@@ -85,6 +94,7 @@ Hinweis: FeuerON setzt „Funktionstüchtig“ selbst auf Ja, wenn eine bestande
 - Name der eigenen Feuerwehr („Bearbeitet durch“) und Gesamtdauer je Karte.
 - Kürzel und Schema für die Löschbrunnen-Kennung. Standard `LB-{Kürzel}-{Straße}-{Nr}`; Platzhalter `{Kürzel}`, `{Straße}`, `{Hausnr}`, `{Ort}`, `{Ortsteil}`, `{Nr}` – `{Nr}` ist Pflicht, zweistellig, fortlaufend je gleicher übriger Kennung.
 - PLZ/Ort/Ortsteil als Vorgabe für neue Brunnen.
+- Fälligkeit: Prüfabstand Hydranten und Löschbrunnen (je 1 oder 2 Jahre, Standard 1 Jahr), Vorwarnzeit in Monaten (Standard 2).
 - Optional **FeuerON-Anmeldung**: Gemeinde/Stadt (wie auf der Anmeldeseite), Benutzername und Passwort. Benutzername und Passwort liegen verschlüsselt in der Windows-Anmeldeinformationsverwaltung (Eintrag `HydraCheck/FeuerON`, nur für das eigene Windows-Konto), unter Linux im Schlüsselbund des Systems (GNOME-Schlüsselbund oder KWallet, Dienst `HydraCheck/FeuerON`) – nicht in der Einstellungsdatei. Abwählen löscht den Eintrag. Ohne gespeicherte Daten, oder wenn die automatische Anmeldung nicht klappt, meldet man sich selbst im Browserfenster an.
 
 ## Starten und bauen
@@ -96,6 +106,13 @@ Aus dem Quellcode (Python 3.12):
 ```powershell
 pip install -r requirements.txt
 python main.py
+```
+
+Tests der Programmlogik (ohne Fenster, Netz und FeuerON; laufen auch bei jedem Push in GitHub Actions unter Windows und Linux sowie vor jedem Build):
+
+```powershell
+pip install pytest
+python -m pytest tests
 ```
 
 Als einzelne .exe:

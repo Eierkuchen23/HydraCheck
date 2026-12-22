@@ -1,6 +1,7 @@
 """Hilfe-Fragezeichen: kleines „?“ neben einer Beschriftung, zeigt beim Überfahren eine Erklärung (Tooltip)."""
 from __future__ import annotations
 
+import re
 import sys
 import tkinter as tk
 from tkinter import ttk
@@ -147,6 +148,57 @@ class Tooltip:
             self.fenster = None
 
 
+def _arbeitsbereich(fenster: tk.Misc) -> tuple[int, int, int, int]:
+    """(links, oben, rechts, unten) des Bildschirms, auf dem `fenster` liegt – ohne Taskleiste (Windows)."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class MONITORINFO(ctypes.Structure):
+                _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
+                            ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+            hwnd = int(fenster.winfo_toplevel().wm_frame(), 16)
+            mon = ctypes.windll.user32.MonitorFromWindow(hwnd, 2)   # MONITOR_DEFAULTTONEAREST
+            mi = MONITORINFO(cbSize=ctypes.sizeof(MONITORINFO))
+            if ctypes.windll.user32.GetMonitorInfoW(mon, ctypes.byref(mi)):
+                r = mi.rcWork
+                return r.left, r.top, r.right, r.bottom
+        except Exception:  # noqa: BLE001 – dann eben der ganze Bildschirm
+            pass
+    return 0, 0, fenster.winfo_screenwidth(), fenster.winfo_screenheight()
+
+
+def mittig(fenster: tk.Toplevel) -> None:
+    """Fenster mittig über seinem Elternfenster zeigen, ganz im sichtbaren Bereich (Titelleiste nicht unter einer
+    oben liegenden Taskleiste). Am Ende von __init__ aufrufen, vor grab_set()."""
+    fenster.withdraw()
+    fenster.update_idletasks()
+    m = re.match(r"(\d+)x(\d+)", fenster.geometry())
+    b, h = (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+    if b <= 1 or h <= 1:
+        b, h = fenster.winfo_reqwidth(), fenster.winfo_reqheight()
+    eltern = fenster.master.winfo_toplevel() if fenster.master is not None else None
+    if eltern is not None and eltern.winfo_viewable():
+        mx = eltern.winfo_rootx() + eltern.winfo_width() // 2
+        my = eltern.winfo_rooty() + eltern.winfo_height() // 2
+        bereich = _arbeitsbereich(eltern)
+    else:
+        bereich = _arbeitsbereich(fenster)
+        mx, my = (bereich[0] + bereich[2]) // 2, (bereich[1] + bereich[3]) // 2
+    links, oben, rechts, unten = bereich
+    rahmen = 40                                    # Titelleiste und Rand des Fensters
+    x = max(links, min(mx - b // 2, rechts - b - 16))
+    y = max(oben, min(my - h // 2 - rahmen // 2, unten - h - rahmen))
+    fenster.geometry(f"+{x}+{y}")
+    fenster.deiconify()
+    if eltern is None or eltern.winfo_viewable():   # bei verstecktem Elternfenster würde das ewig warten
+        try:
+            fenster.wait_visibility()              # damit ein folgendes grab_set() klappt
+        except tk.TclError:
+            pass
+
+
 def fragezeichen(parent: tk.Widget, text: str) -> ttk.Label:
     """Ein „?“-Label mit Tooltip."""
     lbl = ttk.Label(parent, text="?", foreground="#1a5fb4", font=(SCHRIFT, 9, "bold"), cursor="question_arrow")
@@ -162,3 +214,10 @@ def beschriftung(parent: tk.Widget, text: str, hilfe: str = "") -> tk.Widget:
     ttk.Label(f, text=text).pack(side="left")
     fragezeichen(f, hilfe).pack(side="left", padx=(3, 0))
     return f
+
+
+def farben_faellig(liste: ttk.Treeview) -> None:
+    """Zeilenfarben der Fälligkeit (Tags "lila", "rot", "orange")."""
+    from .faelligkeit import FARBEN
+    for tag, farbe in FARBEN.items():
+        liste.tag_configure(tag, background=farbe)
